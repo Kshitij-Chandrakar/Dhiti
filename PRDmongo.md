@@ -4,6 +4,21 @@
 
 ---
 
+# Implementation Status Note (May 29, 2026)
+
+Current backend implementation is auth-first and includes:
+
+* `POST /api/v1/auth/register`
+* `POST /api/v1/auth/login`
+* `POST /api/v1/auth/refresh`
+* `POST /api/v1/auth/logout`
+* `GET /api/v1/auth/me`
+* `GET /api/v1/health`
+
+Chat, documents, memory, and avatar modules in this PRD are planned MVP scope and not fully implemented yet.
+
+---
+
 # 1. Project Overview
 
 | Field                | Details                                 |
@@ -75,6 +90,7 @@ The primary goals of the MVP are:
 ```http
 POST /api/v1/auth/register
 POST /api/v1/auth/login
+POST /api/v1/auth/refresh
 POST /api/v1/auth/logout
 GET  /api/v1/auth/me
 ```
@@ -327,6 +343,7 @@ Frontend UI + Avatar Animation
 ```http
 POST /api/v1/auth/register
 POST /api/v1/auth/login
+POST /api/v1/auth/refresh
 POST /api/v1/auth/logout
 GET  /api/v1/auth/me
 ```
@@ -546,3 +563,4 @@ The MVP prioritizes:
 * Maintainable development
 * Low-resource local execution
 * Practical deployment
+

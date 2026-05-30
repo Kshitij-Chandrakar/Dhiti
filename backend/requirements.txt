@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+python-dotenv
+python-multipart
+pydantic
+pydantic-settings
+email-validator
+passlib
+argon2-cffi
+PyJWT
+beanie[motor]
+motor

@@ -10,6 +10,16 @@ Vector Database: ChromaDB
 
 ---
 
+# Implementation Status Note (May 29, 2026)
+
+Current implemented backend storage:
+
+* MongoDB `users` collection is active.
+* Additional collections in this document (`conversations`, `messages`, `memories`, `documents`, `emotions`) are planned design and may not exist yet in the running backend.
+* ChromaDB sections are target architecture for upcoming RAG/memory modules.
+
+---
+
 # Purpose
 
 This document defines the complete database architecture for the Dhiti MVP.
@@ -92,20 +102,27 @@ Schema:
   "email": "string",
 
   "password_hash": "string",
+  
+  "refresh_token_hash": "string | null",
 
-  "profile_picture": "string",
-
-  "preferred_language": "string",
+  "role": "user | admin",
 
   "created_at": "datetime",
 
   "updated_at": "datetime",
 
-  "last_login": "datetime",
-
   "is_active": true
 }
 ```
+
+Authentication notes:
+
+* Access token + refresh token architecture is active.
+* Only hashed refresh tokens are stored in MongoDB (`refresh_token_hash`).
+* Raw refresh tokens are never persisted.
+* `refresh_token_hash` is optional and may be `null` before login or after logout.
+* `role` defaults to `user`; allowed roles are `user` and `admin`.
+* Schema is prepared for `POST /auth/refresh` and `POST /auth/logout`.
 
 Indexes:
 
