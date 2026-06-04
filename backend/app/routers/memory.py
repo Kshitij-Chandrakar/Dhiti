@@ -60,7 +60,7 @@ async def create_memory(
 
 @router.get("", response_model=List[MemoryResponse])
 async def list_memories(current_user: User = Depends(get_current_user)) -> List[MemoryResponse]:
-    memories = await Memory.find({"user_id": str(current_user.id)}).sort("-created_at").to_list()
+    memories = await Memory.find({"user_id": str(current_user.id), "key": {"$exists": False}}).sort("-created_at").to_list()
     return [_to_memory_response(memory) for memory in memories]
 
 

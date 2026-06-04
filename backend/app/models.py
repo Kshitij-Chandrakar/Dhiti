@@ -33,6 +33,7 @@ class User(Document):
 class Conversation(Document):
     user_id: str
     title: str = "New Conversation"
+    document_mode: bool = False
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
@@ -44,6 +45,7 @@ class Conversation(Document):
             "example": {
                 "user_id": "665ff0c0f1c2bdf3e3a1b0aa",
                 "title": "Interview Preparation",
+                "document_mode": False,
             }
         }
 
@@ -91,5 +93,31 @@ class Memory(Document):
                 "memory_type": "preference",
                 "importance_score": 0.9,
                 "source_conversation_id": "665ff0c0f1c2bdf3e3a1b0bb",
+            }
+        }
+
+
+class DocumentRecord(Document):
+    user_id: str
+    filename: str
+    original_filename: str
+    file_type: str
+    file_size: int
+    storage_path: str
+    upload_date: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+    class Settings:
+        name = "documents"
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "user_id": "665ff0c0f1c2bdf3e3a1b0aa",
+                "filename": "3f7a2f3b6b9f4d2ea879f4f1f2e1d6a4.pdf",
+                "original_filename": "report.pdf",
+                "file_type": ".pdf",
+                "file_size": 204800,
+                "storage_path": "backend/uploads/3f7a2f3b6b9f4d2ea879f4f1f2e1d6a4.pdf",
             }
         }

@@ -3,7 +3,7 @@ from beanie import init_beanie
 from pymongo import AsyncMongoClient
 
 from app.config import settings
-from app.models import Conversation, Memory, Message, User
+from app.models import Conversation, DocumentRecord, Memory, Message, User
 
 
 async def init_db() -> None:
@@ -16,4 +16,7 @@ async def init_db() -> None:
     else:
         client = AsyncMongoClient(uri)
 
-    await init_beanie(database=client.get_default_database(), document_models=[User, Conversation, Message, Memory])
+    await init_beanie(
+        database=client.get_default_database(),
+        document_models=[User, Conversation, Message, Memory, DocumentRecord],
+    )

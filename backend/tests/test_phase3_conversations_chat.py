@@ -104,7 +104,7 @@ def test_create_and_get_user_conversations_with_persistence(client_and_db):
     )
     assert create.status_code == 201, create.text
     created = create.json()
-    conversation_id = created["id"]
+    conversation_id = created["conversation_id"]
     assert created["title"] == "Interview Preparation"
     assert created["user_id"] == user_id
 
@@ -115,7 +115,7 @@ def test_create_and_get_user_conversations_with_persistence(client_and_db):
     listed = client.get("/api/v1/conversations", headers=_auth_header(access_token))
     assert listed.status_code == 200, listed.text
     items = listed.json()
-    assert any(item["id"] == conversation_id for item in items)
+    assert any(item["conversation_id"] == conversation_id for item in items)
 
 
 def test_get_single_conversation_and_messages(client_and_db):
@@ -131,7 +131,7 @@ def test_get_single_conversation_and_messages(client_and_db):
         json={"title": "Project Plan"},
         headers=_auth_header(access_token),
     )
-    conversation_id = create.json()["id"]
+    conversation_id = create.json()["conversation_id"]
 
     send = client.post(
         "/api/v1/chat/message",
@@ -143,8 +143,9 @@ def test_get_single_conversation_and_messages(client_and_db):
     single = client.get(f"/api/v1/conversations/{conversation_id}", headers=_auth_header(access_token))
     assert single.status_code == 200, single.text
     payload = single.json()
-    assert payload["conversation"]["id"] == conversation_id
+    assert payload["conversation"]["conversation_id"] == conversation_id
     assert len(payload["messages"]) == 1
+    assert "message_id" in payload["messages"][0]
     assert payload["messages"][0]["content"] == "Hello Dhiti"
 
 
@@ -161,7 +162,7 @@ def test_delete_conversation_and_cascade_messages(client_and_db):
         json={"title": "To Delete"},
         headers=_auth_header(access_token),
     )
-    conversation_id = create.json()["id"]
+    conversation_id = create.json()["conversation_id"]
 
     send = client.post(
         "/api/v1/chat/message",
@@ -221,7 +222,7 @@ def test_access_and_delete_another_users_conversation_forbidden_by_ownership(cli
         json={"title": "Private Conversation"},
         headers=_auth_header(token_a),
     )
-    conversation_id = create.json()["id"]
+    conversation_id = create.json()["conversation_id"]
 
     # User B cannot view, delete, or access messages of user A's conversation
     get_other = client.get(f"/api/v1/conversations/{conversation_id}", headers=_auth_header(token_b))
@@ -251,7 +252,7 @@ def test_send_and_get_messages_with_persistence(client_and_db):
         json={"title": "Message Thread"},
         headers=_auth_header(access_token),
     )
-    conversation_id = create.json()["id"]
+    conversation_id = create.json()["conversation_id"]
 
     send = client.post(
         "/api/v1/chat/message",
@@ -286,7 +287,7 @@ def test_empty_message_validation(client_and_db):
         json={"title": "Validation Check"},
         headers=_auth_header(access_token),
     )
-    conversation_id = create.json()["id"]
+    conversation_id = create.json()["conversation_id"]
 
     empty = client.post(
         "/api/v1/chat/message",

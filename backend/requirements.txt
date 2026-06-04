@@ -10,3 +10,7 @@ argon2-cffi
 PyJWT
 beanie[motor]
 motor
+chromadb
+sentence-transformers
+PyPDF2
+python-docx

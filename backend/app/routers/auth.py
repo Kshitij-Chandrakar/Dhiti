@@ -18,6 +18,7 @@ from app.models import User
 
 router = APIRouter()
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+ALLOWED_ROLES = {"user", "admin"}
 
 
 class RegisterRequest(BaseModel):
@@ -59,7 +60,10 @@ async def get_current_user(token: str = Depends(oauth2_scheme)) -> User:
     try:
         payload: Dict[str, Any] = decode_access_token(token)
         user_id = payload.get("sub")
+        token_role = payload.get("role")
         if user_id is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid authentication credentials")
+        if token_role is not None and token_role not in ALLOWED_ROLES:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid authentication credentials")
     except Exception:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid authentication credentials")
@@ -67,7 +71,17 @@ async def get_current_user(token: str = Depends(oauth2_scheme)) -> User:
     user = await User.get(PydanticObjectId(user_id))
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+
+    # Backward-compatible fallback for legacy records that might miss role.
+    if getattr(user, "role", None) is None:
+        user.role = token_role if token_role in ALLOWED_ROLES else "user"
     return user
+
+
+async def require_admin(current_user: User = Depends(get_current_user)) -> User:
+    if getattr(current_user, "role", "user") != "admin":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
+    return current_user
 
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
@@ -97,8 +111,8 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends()) -> TokenRespon
     if not user or not verify_password(form_data.password, user.password_hash):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid email or password")
 
-    access_token = create_access_token(str(user.id))
-    refresh_token = create_refresh_token(str(user.id))
+    access_token = create_access_token(str(user.id), role=user.role)
+    refresh_token = create_refresh_token(str(user.id), role=user.role)
     user.refresh_token_hash = hash_refresh_token(refresh_token)
     await user.save()
     return TokenResponse(
@@ -127,8 +141,8 @@ async def refresh_token(request: RefreshRequest) -> TokenResponse:
     if user is None or user.refresh_token_hash != hash_refresh_token(request.refresh_token):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token invalid or expired")
 
-    access_token = create_access_token(str(user.id))
-    new_refresh_token = create_refresh_token(str(user.id))
+    access_token = create_access_token(str(user.id), role=user.role)
+    new_refresh_token = create_refresh_token(str(user.id), role=user.role)
     user.refresh_token_hash = hash_refresh_token(new_refresh_token)
     await user.save()
 
