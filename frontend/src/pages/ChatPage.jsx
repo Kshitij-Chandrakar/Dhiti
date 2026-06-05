@@ -263,6 +263,7 @@ export function ChatPage() {
       const requestStartedAt = performance.now()
 
       try {
+        // Load one conversation with its full message history.
         const response = await apiClient.get(`/conversations/${conversationId}`)
         const payload = response.data || {}
         const conversation = payload.conversation || {}
@@ -298,7 +299,12 @@ export function ChatPage() {
     if (isConversationsLoading) {
       return
     }
-    loadConversation(activeConversationId)
+
+    const timeoutId = window.setTimeout(() => {
+      loadConversation(activeConversationId)
+    }, 0)
+
+    return () => window.clearTimeout(timeoutId)
   }, [activeConversationId, isConversationsLoading, loadConversation])
 
   useEffect(() => {
@@ -361,6 +367,7 @@ export function ChatPage() {
       let conversationId = activeConversationId
 
       if (!conversationId) {
+        // If the user types before selecting a chat, create one automatically.
         const createResponse = await apiClient.post('/conversations', { title: 'New Conversation' })
         conversationId = createResponse.data?.conversation_id
         if (!conversationId) {
@@ -380,6 +387,7 @@ export function ChatPage() {
         },
       ])
 
+      // The backend saves both user and assistant messages, so reload after the request completes.
       await apiClient.post('/chat/complete', {
         conversation_id: conversationId,
         message: content,
@@ -416,6 +424,7 @@ export function ChatPage() {
       return
     }
 
+    // Document mode tells the backend to include RAG context from uploaded files.
     const nextValue = !documentMode
     setIsUpdatingDocumentMode(true)
     setDocumentMode(nextValue)

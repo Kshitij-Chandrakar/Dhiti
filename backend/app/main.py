@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Dhiti Backend", version="0.1.0")
 
+# Allow the frontend app to call the backend during local development.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_allowed_origins_list,
@@ -40,6 +41,7 @@ app.include_router(admin_dashboard_router, prefix="/api/v1/admin/dashboard", tag
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
+    # Keep one fallback handler so unexpected errors still return JSON.
     error_trace = traceback.format_exc()
     logger.error(f"Unhandled exception: {error_trace}")
     return JSONResponse(
@@ -54,6 +56,7 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 @app.on_event("startup")
 async def startup_event() -> None:
+    # Connect MongoDB first, then warm up the RAG service once at startup.
     await init_db()
     init_rag_service()
 

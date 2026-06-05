@@ -53,6 +53,7 @@ async def _get_user_or_404(user_id: str) -> User:
 
 @router.get("/stats", response_model=AdminStatsResponse)
 async def get_admin_stats() -> AdminStatsResponse:
+    # Simple dashboard counts for admin cards.
     total_users = await User.find_all().count()
     total_conversations = await Conversation.find_all().count()
     total_messages = await Message.find_all().count()
@@ -67,6 +68,7 @@ async def get_admin_stats() -> AdminStatsResponse:
 
 @router.get("/users", response_model=list[AdminUserResponse])
 async def list_users() -> list[AdminUserResponse]:
+    # Use a lean Mongo query here because the admin table does not need full user documents.
     collection = User.get_pymongo_collection()
     projection = {"_id": 1, "email": 1, "role": 1, "is_active": 1}
     raw_users = await collection.find({}, projection).sort("email", 1).to_list(length=None)
@@ -91,6 +93,7 @@ async def list_users() -> list[AdminUserResponse]:
 
 @router.patch("/users/{user_id}/disable", response_model=AdminUserStatusResponse)
 async def disable_user(user_id: str) -> AdminUserStatusResponse:
+    # Admins can temporarily block login by marking the account inactive.
     user = await _get_user_or_404(user_id)
     user.is_active = False
     await user.save()
@@ -108,6 +111,7 @@ async def enable_user(user_id: str) -> AdminUserStatusResponse:
 @router.delete("/users/{user_id}", response_model=AdminDeleteUserResponse)
 async def delete_user(user_id: str) -> AdminDeleteUserResponse:
     user = await _get_user_or_404(user_id)
+    # Prevent deleting admin accounts from the panel.
     if user.role == "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot delete admin account")
 

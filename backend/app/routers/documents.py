@@ -39,6 +39,10 @@ class UploadDocumentResponse(BaseModel):
     upload_date: datetime
 
 
+def _document_not_found() -> HTTPException:
+    return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+
+
 def _to_document_response(document: DocumentRecord) -> DocumentResponse:
     return DocumentResponse(
         document_id=str(document.id),
@@ -61,6 +65,18 @@ def _to_upload_response(document: DocumentRecord) -> UploadDocumentResponse:
         file_size=document.file_size,
         upload_date=document.upload_date,
     )
+
+
+async def _get_user_document_or_404(document_id: str, current_user: User) -> DocumentRecord:
+    try:
+        document_obj_id = PydanticObjectId(document_id)
+    except Exception:
+        raise _document_not_found()
+
+    document = await DocumentRecord.get(document_obj_id)
+    if document is None or document.user_id != str(current_user.id):
+        raise _document_not_found()
+    return document
 
 
 @router.post("/upload", response_model=UploadDocumentResponse, status_code=status.HTTP_201_CREATED)
@@ -87,6 +103,7 @@ async def upload_document(
             detail=f"Maximum file size is {settings.max_file_size_mb} MB",
         )
 
+    # Save the uploaded file locally so the RAG service can read it.
     storage_path.write_bytes(content)
 
     document = DocumentRecord(
@@ -99,6 +116,7 @@ async def upload_document(
     )
     await document.insert()
 
+    # After MongoDB save, chunk the file and store embeddings in Chroma.
     rag_service = get_rag_service()
     try:
         rag_service.index_document(
@@ -118,57 +136,37 @@ async def upload_document(
 
 @router.get("", response_model=List[DocumentResponse])
 async def list_documents(current_user: User = Depends(get_current_user)) -> List[DocumentResponse]:
+    # Show latest uploads first in the document library.
     documents = await DocumentRecord.find({"user_id": str(current_user.id)}).sort("-upload_date").to_list()
     return [_to_document_response(document) for document in documents]
 
 
 @router.get("/{document_id}", response_model=DocumentResponse)
 async def get_document_metadata(document_id: str, current_user: User = Depends(get_current_user)) -> DocumentResponse:
-    try:
-        document_obj_id = PydanticObjectId(document_id)
-    except Exception:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
-
-    document = await DocumentRecord.get(document_obj_id)
-    if document is None or document.user_id != str(current_user.id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
-
+    document = await _get_user_document_or_404(document_id, current_user)
     return _to_document_response(document)
 
 
 @router.get("/{document_id}/download")
 async def download_document(document_id: str, current_user: User = Depends(get_current_user)) -> FileResponse:
-    try:
-        document_obj_id = PydanticObjectId(document_id)
-    except Exception:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
-
-    document = await DocumentRecord.get(document_obj_id)
-    if document is None or document.user_id != str(current_user.id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+    document = await _get_user_document_or_404(document_id, current_user)
 
     file_path = Path(document.storage_path)
     if not file_path.exists():
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+        raise _document_not_found()
 
     return FileResponse(path=file_path, filename=document.original_filename)
 
 
 @router.delete("/{document_id}")
 async def delete_document(document_id: str, current_user: User = Depends(get_current_user)) -> dict:
-    try:
-        document_obj_id = PydanticObjectId(document_id)
-    except Exception:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
-
-    document = await DocumentRecord.get(document_obj_id)
-    if document is None or document.user_id != str(current_user.id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+    document = await _get_user_document_or_404(document_id, current_user)
 
     file_path = Path(document.storage_path)
     if file_path.exists():
         file_path.unlink()
 
+    # Remove the related document chunks from Chroma as well.
     rag_service = get_rag_service()
     rag_service.delete_document_chunks(document_id=str(document.id), user_id=str(current_user.id))
 

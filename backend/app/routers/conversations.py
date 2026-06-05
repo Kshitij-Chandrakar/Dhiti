@@ -43,6 +43,10 @@ class ConversationDetailResponse(BaseModel):
     messages: List[ConversationMessageResponse]
 
 
+def _conversation_not_found() -> HTTPException:
+    return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+
+
 def _to_conversation_response(conversation: Conversation) -> ConversationResponse:
     return ConversationResponse(
         conversation_id=str(conversation.id),
@@ -54,11 +58,24 @@ def _to_conversation_response(conversation: Conversation) -> ConversationRespons
     )
 
 
+async def _get_user_conversation_or_404(conversation_id: str, current_user: User) -> Conversation:
+    try:
+        conversation_obj_id = PydanticObjectId(conversation_id)
+    except Exception:
+        raise _conversation_not_found()
+
+    conversation = await Conversation.get(conversation_obj_id)
+    if conversation is None or conversation.user_id != str(current_user.id):
+        raise _conversation_not_found()
+    return conversation
+
+
 @router.post("", response_model=ConversationResponse, status_code=status.HTTP_201_CREATED)
 async def create_conversation(
     request: CreateConversationRequest,
     current_user: User = Depends(get_current_user),
 ) -> ConversationResponse:
+    # Start a new chat thread for the logged-in user.
     conversation = Conversation(user_id=str(current_user.id), title=request.title)
     await conversation.insert()
     return _to_conversation_response(conversation)
@@ -66,6 +83,7 @@ async def create_conversation(
 
 @router.get("", response_model=List[ConversationResponse])
 async def list_conversations(current_user: User = Depends(get_current_user)) -> List[ConversationResponse]:
+    # Show the newest conversations first in the sidebar.
     conversations = await Conversation.find({"user_id": str(current_user.id)}).sort("-updated_at").to_list()
     return [_to_conversation_response(conversation) for conversation in conversations]
 
@@ -75,15 +93,9 @@ async def get_conversation(
     conversation_id: str,
     current_user: User = Depends(get_current_user),
 ) -> ConversationDetailResponse:
-    try:
-        conversation_obj_id = PydanticObjectId(conversation_id)
-    except Exception:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+    conversation = await _get_user_conversation_or_404(conversation_id, current_user)
 
-    conversation = await Conversation.get(conversation_obj_id)
-    if conversation is None or conversation.user_id != str(current_user.id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
-
+    # Load the full chat history for one conversation.
     messages = await Message.find({"conversation_id": str(conversation.id), "user_id": str(current_user.id)}).sort(
         "timestamp"
     ).to_list()
@@ -108,15 +120,7 @@ async def update_conversation_document_mode(
     request: UpdateConversationDocumentModeRequest,
     current_user: User = Depends(get_current_user),
 ) -> ConversationResponse:
-    try:
-        conversation_obj_id = PydanticObjectId(conversation_id)
-    except Exception:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
-
-    conversation = await Conversation.get(conversation_obj_id)
-    if conversation is None or conversation.user_id != str(current_user.id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
-
+    conversation = await _get_user_conversation_or_404(conversation_id, current_user)
     conversation.document_mode = request.document_mode
     conversation.updated_at = datetime.utcnow()
     await conversation.save()
@@ -128,16 +132,9 @@ async def delete_conversation(
     conversation_id: str,
     current_user: User = Depends(get_current_user),
 ) -> dict:
-    try:
-        conversation_obj_id = PydanticObjectId(conversation_id)
-    except Exception:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+    conversation = await _get_user_conversation_or_404(conversation_id, current_user)
 
-    conversation = await Conversation.get(conversation_obj_id)
-    if conversation is None or conversation.user_id != str(current_user.id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
-
-    # Cascade delete: remove all messages for this conversation.
+    # Remove chat messages first so no orphaned history is left behind.
     await Message.find({"conversation_id": str(conversation.id)}).delete()
     await conversation.delete()
     return {"success": True}

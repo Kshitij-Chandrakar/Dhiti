@@ -40,6 +40,7 @@ def _safe_read_http_error(exc: urllib_error.HTTPError) -> str:
 
 
 def _parse_streaming_generate_body(body: str) -> Dict[str, Any]:
+    # Ollama can return newline-separated JSON chunks when streaming is enabled.
     aggregated_response_parts: list[str] = []
     last_payload: Dict[str, Any] = {}
 
@@ -99,6 +100,7 @@ class OllamaService:
     def _generate_sync_with_diagnostics(
         self, message: str, temperature: float, top_p: float, max_new_tokens: int
     ) -> tuple[str, Dict[str, float]]:
+        # Keep one payload shape for both normal chat and diagnostics logging.
         payload = {
             "model": OLLAMA_MODEL,
             "prompt": message,

@@ -47,6 +47,7 @@ def _normalize_created_at(raw_created_at: Any) -> datetime:
 
 @router.get("/summary", response_model=AdminDashboardSummaryResponse)
 async def get_dashboard_summary() -> AdminDashboardSummaryResponse:
+    # These numbers power the main admin summary cards.
     total_users = await User.find_all().count()
     active_users = await User.find({"is_active": True}).count()
     disabled_users = await User.find({"is_active": False}).count()
@@ -66,6 +67,7 @@ async def get_dashboard_summary() -> AdminDashboardSummaryResponse:
 
 @router.get("/recent-users", response_model=list[AdminDashboardRecentUserResponse])
 async def get_recent_users(limit: int = Query(default=10, ge=1, le=50)) -> list[AdminDashboardRecentUserResponse]:
+    # Pull only the fields needed by the recent users table.
     collection = User.get_pymongo_collection()
     projection = {"_id": 1, "email": 1, "role": 1, "is_active": 1, "created_at": 1}
     raw_users = await collection.find({}, projection).sort("created_at", -1).limit(limit).to_list(length=limit)

@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 _rag_service_instance: "RAGService | None" = None
 
 
-def _lazy_imports() -> Dict[str, Any]:
+def _load_rag_dependencies() -> Dict[str, Any]:
     try:
         import chromadb
         from PyPDF2 import PdfReader
@@ -33,15 +33,19 @@ def _lazy_imports() -> Dict[str, Any]:
     }
 
 
+def _distance_to_similarity(distance: Any) -> float:
+    return float(1.0 / (1.0 + float(distance)))
+
+
 class RAGService:
     def __init__(self) -> None:
         imports_started_at = perf_counter()
-        imports = _lazy_imports()
+        dependencies = _load_rag_dependencies()
         imports_ms = (perf_counter() - imports_started_at) * 1000
-        self._pdf_reader = imports["PdfReader"]
-        self._docx_document = imports["DocxDocument"]
-        sentence_transformer = imports["SentenceTransformer"]
-        chromadb = imports["chromadb"]
+        self._pdf_reader = dependencies["PdfReader"]
+        self._docx_document = dependencies["DocxDocument"]
+        sentence_transformer = dependencies["SentenceTransformer"]
+        chromadb = dependencies["chromadb"]
 
         embedder_started_at = perf_counter()
         CHROMA_PERSIST_DIR.mkdir(parents=True, exist_ok=True)
@@ -60,6 +64,7 @@ class RAGService:
         }
 
     def extract_text(self, file_path: str, file_type: str) -> str:
+        # Read raw text from TXT, PDF, or DOCX before chunking it.
         path = Path(file_path)
         if file_type == ".txt":
             return path.read_text(encoding="utf-8", errors="ignore")
@@ -75,6 +80,7 @@ class RAGService:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unsupported file type")
 
     def chunk_text(self, text: str) -> List[str]:
+        # Break large text into overlapping chunks so retrieval has enough context.
         normalized = " ".join(text.split())
         if not normalized:
             return []
@@ -92,6 +98,7 @@ class RAGService:
         return chunks
 
     def index_document(self, document_id: str, user_id: str, file_path: str, file_type: str) -> int:
+        # Full upload flow: read file -> chunk text -> embed chunks -> store in Chroma.
         text = self.extract_text(file_path=file_path, file_type=file_type)
         chunks = self.chunk_text(text)
         if not chunks:
@@ -115,7 +122,24 @@ class RAGService:
     def delete_document_chunks(self, document_id: str, user_id: str) -> None:
         self._collection.delete(where={"$and": [{"document_id": document_id}, {"user_id": user_id}]})
 
+    def _format_search_results(self, results: Dict[str, Any]) -> List[Dict[str, Any]]:
+        documents = results.get("documents", [[]])[0]
+        metadatas = results.get("metadatas", [[]])[0]
+        distances = results.get("distances", [[]])[0]
+
+        payload: List[Dict[str, Any]] = []
+        for chunk_text, metadata, distance in zip(documents, metadatas, distances):
+            payload.append(
+                {
+                    "chunk_text": chunk_text,
+                    "document_id": metadata.get("document_id"),
+                    "similarity_score": _distance_to_similarity(distance),
+                }
+            )
+        return payload
+
     def search(self, query: str, user_id: str, limit: int = 5) -> List[Dict[str, Any]]:
+        # Retrieve the closest chunks for one user's documents only.
         query_embedding = self._embedder.encode([query])[0].tolist()
         results = self._collection.query(
             query_embeddings=[query_embedding],
@@ -123,24 +147,10 @@ class RAGService:
             where={"user_id": user_id},
             include=["documents", "metadatas", "distances"],
         )
-
-        documents = results.get("documents", [[]])[0]
-        metadatas = results.get("metadatas", [[]])[0]
-        distances = results.get("distances", [[]])[0]
-
-        payload: List[Dict[str, Any]] = []
-        for chunk_text, metadata, distance in zip(documents, metadatas, distances):
-            similarity_score = float(1.0 / (1.0 + distance))
-            payload.append(
-                {
-                    "chunk_text": chunk_text,
-                    "document_id": metadata.get("document_id"),
-                    "similarity_score": similarity_score,
-                }
-            )
-        return payload
+        return self._format_search_results(results)
 
     def search_with_diagnostics(self, query: str, user_id: str, limit: int = 5) -> Dict[str, Any]:
+        # Same search as above, but also return timings for debugging slow requests.
         embedding_started_at = perf_counter()
         query_embedding = self._embedder.encode([query])[0].tolist()
         embedding_ms = (perf_counter() - embedding_started_at) * 1000
@@ -154,23 +164,8 @@ class RAGService:
         )
         rag_ms = (perf_counter() - retrieval_started_at) * 1000
 
-        documents = results.get("documents", [[]])[0]
-        metadatas = results.get("metadatas", [[]])[0]
-        distances = results.get("distances", [[]])[0]
-
-        payload: List[Dict[str, Any]] = []
-        for chunk_text, metadata, distance in zip(documents, metadatas, distances):
-            similarity_score = float(1.0 / (1.0 + distance))
-            payload.append(
-                {
-                    "chunk_text": chunk_text,
-                    "document_id": metadata.get("document_id"),
-                    "similarity_score": similarity_score,
-                }
-            )
-
         return {
-            "results": payload,
+            "results": self._format_search_results(results),
             "embedding_ms": embedding_ms,
             "rag_ms": rag_ms,
         }
@@ -180,6 +175,7 @@ def init_rag_service() -> RAGService:
     global _rag_service_instance
 
     if _rag_service_instance is not None:
+        # Reuse the already loaded model instead of loading it again.
         logger.info("RAG_STARTUP: initialized=true reused_existing_instance=true")
         return _rag_service_instance
 

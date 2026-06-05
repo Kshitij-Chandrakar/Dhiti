@@ -6,6 +6,7 @@ from typing import Callable, Deque, Dict
 
 class InMemoryRateLimiter:
     def __init__(self, now_provider: Callable[[], float] | None = None) -> None:
+        # Tests can pass a fake clock through now_provider.
         self._now_provider = now_provider or time.monotonic
         self._requests_by_key: Dict[str, Deque[float]] = {}
         self._lock = Lock()
@@ -19,6 +20,7 @@ class InMemoryRateLimiter:
             while bucket and bucket[0] <= cutoff:
                 bucket.popleft()
 
+            # If the user already used all allowed requests in the current window, block this one.
             if len(bucket) >= limit:
                 return False
 

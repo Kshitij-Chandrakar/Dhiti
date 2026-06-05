@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
+import { Shield } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 
@@ -54,6 +55,7 @@ export function AppSidebar({
   onRetryConversations,
   onCloseMobile,
   userEmail,
+  userRole,
 }) {
   const [openMenuConversationId, setOpenMenuConversationId] = useState(null)
   const menuRef = useRef(null)
@@ -244,6 +246,16 @@ export function AppSidebar({
             <p className="mt-0.5 truncate text-xs font-semibold text-[#453a51]">{userEmail || 'Unknown user'}</p>
           </div>
         </div>
+        {userRole === 'admin' ? (
+          <NavLink
+            to="/admin"
+            onClick={onCloseMobile}
+            className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#e3d8f4] bg-[#fbf8ff] px-3 py-2 text-xs font-semibold text-[#6d3bd7] transition hover:-translate-y-0.5 hover:border-[#cdb8ef] hover:bg-white hover:text-[#5227a4] hover:shadow-sm focus:outline-none focus:ring-4 focus:ring-[#8B5CF6]/15"
+          >
+            <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+            Admin Panel
+          </NavLink>
+        ) : null}
         <button
           type="button"
           onClick={onLogout}

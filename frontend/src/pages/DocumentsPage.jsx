@@ -26,6 +26,7 @@ export function DocumentsPage() {
     setErrorMessage('')
 
     try {
+      // Fetch the current user's uploaded files from the backend.
       const response = await apiClient.get('/documents')
       const payload = Array.isArray(response.data) ? response.data : []
       setDocuments(payload.map(normalizeDocument))
@@ -37,7 +38,11 @@ export function DocumentsPage() {
   }, [])
 
   useEffect(() => {
-    loadDocuments()
+    const timeoutId = window.setTimeout(() => {
+      loadDocuments()
+    }, 0)
+
+    return () => window.clearTimeout(timeoutId)
   }, [loadDocuments])
 
   const handleUploadButtonClick = () => {
@@ -55,6 +60,7 @@ export function DocumentsPage() {
     setErrorMessage('')
 
     try {
+      // Send the selected file as multipart/form-data for upload and indexing.
       const formData = new FormData()
       formData.append('file', file)
       await apiClient.post('/documents/upload', formData, {
@@ -73,6 +79,7 @@ export function DocumentsPage() {
     setErrorMessage('')
 
     try {
+      // Deleting a document also removes its stored RAG chunks on the backend.
       await apiClient.delete(`/documents/${documentId}`)
       setDocuments((current) => current.filter((document) => document.id !== documentId))
     } catch (error) {

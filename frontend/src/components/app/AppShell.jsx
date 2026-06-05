@@ -11,6 +11,8 @@ const pageTitleByPath = {
   '/app': 'Chat Workspace',
   '/documents': 'Documents',
   '/settings': 'Settings',
+  '/settings/appearance': 'Settings',
+  '/settings/memory': 'Settings',
 }
 
 const DEFAULT_CONVERSATION_PREVIEW = 'Open conversation to continue'
@@ -86,20 +88,26 @@ export function AppShell() {
   }, [])
 
   useEffect(() => {
-    loadConversations({ showLoader: true })
+    // Keep the sidebar list ready as soon as the app shell opens.
+    const timeoutId = window.setTimeout(() => {
+      loadConversations({ showLoader: true })
+    }, 0)
+
+    return () => window.clearTimeout(timeoutId)
   }, [loadConversations])
 
   useEffect(() => {
-    setIsMobileSidebarOpen(false)
+    const timeoutId = window.setTimeout(() => {
+      setIsMobileSidebarOpen(false)
+    }, 0)
+
+    return () => window.clearTimeout(timeoutId)
   }, [location.pathname, location.search])
 
   useEffect(() => {
+    // Auto-select the latest conversation when the user lands on /app without a query param.
     if (skipAutoSelectConversation && !selectedConversationId) {
       return
-    }
-
-    if (skipAutoSelectConversation && selectedConversationId) {
-      setSkipAutoSelectConversation(false)
     }
 
     if (location.pathname !== '/app' || isConversationsLoading) {
@@ -118,6 +126,13 @@ export function AppShell() {
     const conversationExists = conversations.some((conversation) => conversation.id === selectedConversationId)
     if (!conversationExists) {
       navigate(`/app?conversation=${conversations[0].id}`, { replace: true })
+    }
+
+    if (skipAutoSelectConversation && selectedConversationId) {
+      const timeoutId = window.setTimeout(() => {
+        setSkipAutoSelectConversation(false)
+      }, 0)
+      return () => window.clearTimeout(timeoutId)
     }
   }, [conversations, isConversationsLoading, location.pathname, navigate, selectedConversationId, skipAutoSelectConversation])
 
@@ -218,6 +233,7 @@ export function AppShell() {
     setConversationsError('')
 
     try {
+      // Create the conversation first, then navigate to it so ChatPage can send messages.
       const response = await apiClient.post('/conversations', { title: 'New Conversation' })
       const createdConversation = response.data
       setConversations((current) => {
@@ -259,6 +275,7 @@ export function AppShell() {
   )
 
   useEffect(() => {
+    // Lock page scrolling because the app shell manages its own scroll areas.
     const { body, documentElement } = document
     const previousBodyOverflow = body.style.overflow
     const previousHtmlOverflow = documentElement.style.overflow
@@ -289,6 +306,7 @@ export function AppShell() {
             onNewChat={handleNewChat}
             onRetryConversations={loadConversations}
             userEmail={user?.email}
+            userRole={user?.role}
           />
         </div>
 
@@ -358,6 +376,7 @@ export function AppShell() {
               onNewChat={handleNewChat}
               onRetryConversations={loadConversations}
               userEmail={user?.email}
+              userRole={user?.role}
             />
           </div>
           <button
