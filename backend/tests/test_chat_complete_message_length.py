@@ -71,12 +71,12 @@ class _MockMessage:
 class _MockRAGService:
     calls = []
 
-    def search(self, query: str, user_id: str, limit: int = 5):
-        self.__class__.calls.append((query, user_id, limit))
+    def search(self, query: str, user_id: str, limit: int = 5, document_ids=None):
+        self.__class__.calls.append((query, user_id, limit, list(document_ids or [])))
         return []
 
-    def search_with_diagnostics(self, query: str, user_id: str, limit: int = 5):
-        self.__class__.calls.append((query, user_id, limit))
+    def search_with_diagnostics(self, query: str, user_id: str, limit: int = 5, document_ids=None):
+        self.__class__.calls.append((query, user_id, limit, list(document_ids or [])))
         return {
             "results": [],
             "embedding_ms": 0.0,
@@ -117,6 +117,10 @@ async def _mock_load_user_memories(_user_id):
     return []
 
 
+async def _mock_load_selected_documents(document_ids, user_id):
+    return [SimpleNamespace(id=document_id, user_id=user_id) for document_id in document_ids]
+
+
 def _setup_test_dependencies(monkeypatch):
     async def _noop_init_db():
         return None
@@ -134,6 +138,7 @@ def _setup_test_dependencies(monkeypatch):
     )
 
     monkeypatch.setattr(chat_router, "_load_user_memories", _mock_load_user_memories)
+    monkeypatch.setattr(chat_router, "_load_selected_documents", _mock_load_selected_documents)
     monkeypatch.setattr(chat_router, "OllamaService", _MockOllamaService)
     monkeypatch.setattr(chat_router.settings, "max_message_length", 4000)
     monkeypatch.setattr(chat_router.settings, "max_history_messages", 20)
@@ -152,6 +157,8 @@ def test_chat_complete_accepts_message_at_max_length(monkeypatch):
     payload = {
         "conversation_id": "665ff0c0f1c2bdf3e3a1b0bb",
         "message": "a" * 4000,
+        "document_mode": True,
+        "document_ids": ["665ff0c0f1c2bdf3e3a1b0c1"],
     }
 
     try:
@@ -161,10 +168,10 @@ def test_chat_complete_accepts_message_at_max_length(monkeypatch):
         app.dependency_overrides.clear()
 
     assert response.status_code == 200, response.text
-    assert response.json() == {"response": "Mock assistant response"}
+    assert response.json() == {"response": chat_router.DOCUMENT_MODE_NO_CONTEXT_RESPONSE}
     assert _MockConversation.get_calls == 1
     assert len(_MockRAGService.calls) == 1
-    assert len(_MockOllamaService.calls) == 1
+    assert len(_MockOllamaService.calls) == 0
     assert len(_MockMessage.inserted) == 2
 
 

@@ -41,6 +41,10 @@ def test_identity_extraction():
     assert memory.importance_score == 1.0
 
 
+def test_identity_question_does_not_create_name_memory():
+    assert extract_memories_from_message("Do you know my name is Gramy?") == []
+
+
 def test_preference_extraction():
     memory = _single_memory("My favorite language is Python.")
     assert memory.content == "User likes Python"
@@ -336,7 +340,7 @@ def test_prompt_memory_injection_uses_structured_memory_content():
         known_user_facts=facts,
     )
 
-    assert "Relevant User Memories:" in prompt
+    assert "User Memory:" in prompt
     assert "- User likes Python" in prompt
 
 
@@ -372,3 +376,26 @@ def test_patch_memory_endpoint_updates_owned_memory(monkeypatch):
     assert response.content == "User likes TypeScript"
     assert response.memory_type == "preference"
     assert response.importance_score == 0.85
+
+
+def test_create_memory_endpoint_uses_authenticated_user_id(monkeypatch):
+    created_embeddings = []
+    _FakeMemory.records = []
+    monkeypatch.setattr(memory_router, "Memory", _FakeMemory)
+    monkeypatch.setattr(memory_router, "sync_memory_embedding", lambda memory: created_embeddings.append(memory))
+
+    response = asyncio.run(
+        memory_router.create_memory(
+            request=memory_router.CreateMemoryRequest(
+                content="User likes Python",
+                memory_type="preference",
+                importance_score=0.8,
+            ),
+            current_user=SimpleNamespace(id="user-42"),
+        )
+    )
+
+    assert response.user_id == "user-42"
+    assert _FakeMemory.records[0].user_id == "user-42"
+    assert _FakeMemory.records[0].memory_type == "preference"
+    assert len(created_embeddings) == 1

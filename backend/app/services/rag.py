@@ -7,6 +7,9 @@ from fastapi import HTTPException, status
 
 CHUNK_SIZE = 500
 CHUNK_OVERLAP = 50
+DEFAULT_RAG_TOP_K = 6
+MIN_EXTRACTED_TEXT_LENGTH = 20
+CHUNK_PREVIEW_LENGTH = 120
 COLLECTION_NAME = "dhiti_document_chunks"
 CHROMA_PERSIST_DIR = Path(__file__).resolve().parents[2] / "chroma_db"
 logger = logging.getLogger(__name__)
@@ -49,7 +52,12 @@ class RAGService:
 
         embedder_started_at = perf_counter()
         CHROMA_PERSIST_DIR.mkdir(parents=True, exist_ok=True)
-        self._embedder = sentence_transformer("all-MiniLM-L6-v2")
+        self._embedding_model_name = "all-MiniLM-L6-v2"
+        self._embedder = sentence_transformer(self._embedding_model_name)
+        if hasattr(self._embedder, "get_embedding_dimension"):
+            self._embedding_dimension = int(self._embedder.get_embedding_dimension())
+        else:
+            self._embedding_dimension = int(self._embedder.get_sentence_embedding_dimension())
         embedder_init_ms = (perf_counter() - embedder_started_at) * 1000
 
         chroma_started_at = perf_counter()
@@ -66,16 +74,26 @@ class RAGService:
     def extract_text(self, file_path: str, file_type: str) -> str:
         # Read raw text from TXT, PDF, or DOCX before chunking it.
         path = Path(file_path)
+        logger.info("[RAG Extract] filename=%s", path.name)
         if file_type == ".txt":
-            return path.read_text(encoding="utf-8", errors="ignore")
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            logger.info("[RAG Extract] text_length=%s", len(text))
+            logger.info("[RAG Extract] success=%s", str(bool(text.strip())).lower())
+            return text
 
         if file_type == ".pdf":
             reader = self._pdf_reader(str(path))
-            return "\n".join((page.extract_text() or "") for page in reader.pages)
+            text = "\n".join((page.extract_text() or "") for page in reader.pages)
+            logger.info("[RAG Extract] text_length=%s", len(text))
+            logger.info("[RAG Extract] success=%s", str(bool(text.strip())).lower())
+            return text
 
         if file_type == ".docx":
             doc = self._docx_document(str(path))
-            return "\n".join(paragraph.text for paragraph in doc.paragraphs)
+            text = "\n".join(paragraph.text for paragraph in doc.paragraphs)
+            logger.info("[RAG Extract] text_length=%s", len(text))
+            logger.info("[RAG Extract] success=%s", str(bool(text.strip())).lower())
+            return text
 
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unsupported file type")
 
@@ -99,12 +117,36 @@ class RAGService:
 
     def index_document(self, document_id: str, user_id: str, file_path: str, file_type: str) -> int:
         # Full upload flow: read file -> chunk text -> embed chunks -> store in Chroma.
+        logger.info("[RAG Upload] document_id=%s", document_id)
         text = self.extract_text(file_path=file_path, file_type=file_type)
+        normalized_text = " ".join(text.split())
+        if len(normalized_text) < MIN_EXTRACTED_TEXT_LENGTH:
+            detail = (
+                "We couldn't extract enough readable text from this file. "
+                "Scanned or image-based PDFs are not supported yet."
+                if file_type == ".pdf"
+                else "We couldn't extract enough readable text from this file to index it."
+            )
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
         chunks = self.chunk_text(text)
         if not chunks:
-            return 0
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="We couldn't extract enough readable text from this file to index it.",
+            )
+
+        chunk_lengths = [len(chunk) for chunk in chunks]
+        avg_chunk_length = sum(chunk_lengths) / len(chunk_lengths)
+        logger.info("[RAG Chunk] document_id=%s", document_id)
+        logger.info("[RAG Chunk] chunk_count=%s", len(chunks))
+        logger.info("[RAG Chunk] avg_chunk_length=%.2f", avg_chunk_length)
+        logger.info("[RAG Chunk] first_chunk_preview=%s", chunks[0][:CHUNK_PREVIEW_LENGTH])
 
         embeddings = self._embedder.encode(chunks).tolist()
+        embedding_dimension = len(embeddings[0]) if embeddings else self._embedding_dimension
+        logger.info("[RAG Embed] model=%s", self._embedding_model_name)
+        logger.info("[RAG Embed] dimension=%s", embedding_dimension)
+        logger.info("[RAG Embed] chunks_embedded=%s", len(embeddings))
         ids = [f"{document_id}:{idx}" for idx in range(len(chunks))]
         metadatas = [
             {
@@ -117,6 +159,10 @@ class RAGService:
             for idx in range(len(chunks))
         ]
         self._collection.add(ids=ids, embeddings=embeddings, documents=chunks, metadatas=metadatas)
+        logger.info("[RAG Store] collection=%s", COLLECTION_NAME)
+        logger.info("[RAG Store] stored_chunks=%s", len(chunks))
+        logger.info("[RAG Store] user_id=%s", user_id)
+        logger.info("[RAG Store] document_id=%s", document_id)
         return len(chunks)
 
     def delete_document_chunks(self, document_id: str, user_id: str) -> None:
@@ -138,18 +184,35 @@ class RAGService:
             )
         return payload
 
-    def search(self, query: str, user_id: str, limit: int = 5) -> List[Dict[str, Any]]:
+    def _build_where_filter(self, user_id: str, document_ids: List[str] | None = None) -> Dict[str, Any]:
+        if document_ids:
+            return {"$and": [{"user_id": user_id}, {"document_id": {"$in": document_ids}}]}
+        return {"user_id": user_id}
+
+    def search(
+        self,
+        query: str,
+        user_id: str,
+        limit: int = DEFAULT_RAG_TOP_K,
+        document_ids: List[str] | None = None,
+    ) -> List[Dict[str, Any]]:
         # Retrieve the closest chunks for one user's documents only.
         query_embedding = self._embedder.encode([query])[0].tolist()
         results = self._collection.query(
             query_embeddings=[query_embedding],
             n_results=limit,
-            where={"user_id": user_id},
+            where=self._build_where_filter(user_id=user_id, document_ids=document_ids),
             include=["documents", "metadatas", "distances"],
         )
         return self._format_search_results(results)
 
-    def search_with_diagnostics(self, query: str, user_id: str, limit: int = 5) -> Dict[str, Any]:
+    def search_with_diagnostics(
+        self,
+        query: str,
+        user_id: str,
+        limit: int = DEFAULT_RAG_TOP_K,
+        document_ids: List[str] | None = None,
+    ) -> Dict[str, Any]:
         # Same search as above, but also return timings for debugging slow requests.
         embedding_started_at = perf_counter()
         query_embedding = self._embedder.encode([query])[0].tolist()
@@ -159,13 +222,28 @@ class RAGService:
         results = self._collection.query(
             query_embeddings=[query_embedding],
             n_results=limit,
-            where={"user_id": user_id},
+            where=self._build_where_filter(user_id=user_id, document_ids=document_ids),
             include=["documents", "metadatas", "distances"],
         )
         rag_ms = (perf_counter() - retrieval_started_at) * 1000
+        formatted_results = self._format_search_results(results)
+        logger.info("[RAG Retrieve] document_mode=true")
+        logger.info("[RAG Retrieve] user_id=%s", user_id)
+        logger.info("[RAG Retrieve] selected_document_ids=%s", document_ids or [])
+        logger.info("[RAG Retrieve] query=%s", query)
+        logger.info("[RAG Retrieve] top_k=%s", limit)
+        logger.info("[RAG Retrieve] retrieved_count=%s", len(formatted_results))
+        logger.info(
+            "[RAG Retrieve] scores=%s",
+            [round(float(item.get("similarity_score", 0.0)), 4) for item in formatted_results],
+        )
+        logger.info(
+            "[RAG Retrieve] chunk_previews=%s",
+            [str(item.get("chunk_text", ""))[:CHUNK_PREVIEW_LENGTH] for item in formatted_results],
+        )
 
         return {
-            "results": self._format_search_results(results),
+            "results": formatted_results,
             "embedding_ms": embedding_ms,
             "rag_ms": rag_ms,
         }

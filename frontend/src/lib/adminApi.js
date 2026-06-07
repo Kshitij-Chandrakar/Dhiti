@@ -13,6 +13,11 @@ export async function fetchRecentAdminUsers(limit = 50) {
   return response.data
 }
 
+export async function fetchAdminSystemStatus() {
+  const response = await apiClient.get('/admin/system/status')
+  return response.data
+}
+
 export async function fetchAdminUsers() {
   const response = await apiClient.get('/admin/users')
   return response.data

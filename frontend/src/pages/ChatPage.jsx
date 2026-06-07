@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useNavigate, useOutletContext } from 'react-router-dom'
 
 import { AiMessageBubble } from '../components/chat/AiMessageBubble'
+import { SkeletonMessage } from '../components/chat/SkeletonMessage'
 import { TypingIndicator } from '../components/chat/TypingIndicator'
 import { UserMessageBubble } from '../components/chat/UserMessageBubble'
 import { apiClient } from '../lib/apiClient'
@@ -33,10 +34,10 @@ const suggestedActions = [
     prompt: 'What are the main topics covered in my uploaded documents?',
   },
   {
-    title: 'Voice Conversation',
-    description: 'Start a more natural, hands-free interaction.',
-    icon: 'voice',
-    prompt: '',
+    title: 'Continue with Memory',
+    description: 'Ask Dhiti to build on past context and preferences.',
+    icon: 'memory',
+    prompt: 'Use what you remember about me and continue from that context.',
   },
 ]
 
@@ -49,7 +50,24 @@ function normalizeMessage(message) {
   }
 }
 
+function normalizeChatDocument(document) {
+  return {
+    id: document.document_id,
+    name: document.original_filename || document.filename || 'Untitled document',
+    fileType: (document.file_type || '').replace('.', '').toUpperCase() || 'FILE',
+  }
+}
+
 function WorkspaceIcon({ kind, className = 'h-4 w-4' }) {
+  if (kind === 'doc') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.7">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M14 3v5h5M9 13h6M9 17h6" />
+      </svg>
+    )
+  }
+
   if (kind === 'scan') {
     return (
       <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.7">
@@ -85,6 +103,15 @@ function WorkspaceIcon({ kind, className = 'h-4 w-4' }) {
     )
   }
 
+  if (kind === 'memory') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.7">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4a7 7 0 1 0 7 7c0-1.2-.3-2.4-.9-3.4L16 10V6.5A2.5 2.5 0 0 0 13.5 4H12Z" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l2.5 1.5" />
+      </svg>
+    )
+  }
+
   if (kind === 'upload') {
     return (
       <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.7">
@@ -100,15 +127,30 @@ function WorkspaceIcon({ kind, className = 'h-4 w-4' }) {
   )
 }
 
-function DhitiOrb({ compact = false }) {
+function getSelectedDocumentSummary(selectedDocuments) {
+  if (selectedDocuments.length === 0) {
+    return 'No document selected'
+  }
+
+  if (selectedDocuments.length === 1) {
+    return `Answering from: ${selectedDocuments[0].name}`
+  }
+
+  return `Answering from: ${selectedDocuments.length} documents`
+}
+
+function DocumentModePill({ enabled, isBusy = false }) {
   return (
-    <div className={`dhiti-orb ${compact ? 'dhiti-orb-compact' : ''}`} aria-hidden="true">
-      <div className="dhiti-orb-halo" />
-      <div className="dhiti-orb-sphere">
-        <span className="dhiti-orb-shine" />
-        <span className="dhiti-orb-core" />
-      </div>
-    </div>
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-semibold ${
+        enabled
+          ? 'border-[#c7d6f5] bg-[#f3f7ff] text-[#3559d8]'
+          : 'border-[#e4e7ed] bg-white text-[#7a8798]'
+      }`}
+    >
+      <span className={`h-1.5 w-1.5 rounded-full ${enabled ? 'bg-[#3559d8]' : 'bg-[#9aa5b3]'}`} />
+      {isBusy ? 'Saving...' : 'Document Mode'}
+    </span>
   )
 }
 
@@ -117,10 +159,13 @@ function PromptComposer({
   composerValue,
   isSending,
   isVoiceActive,
+  isDocumentModeEnabled,
+  hasSelectedDocuments,
   onComposerChange,
   onSubmit,
   onToggleVoice,
   onUpload,
+  onOpenDocuments,
 }) {
   const textareaRef = useRef(null)
 
@@ -138,41 +183,49 @@ function PromptComposer({
   return (
     <form
       onSubmit={onSubmit}
-      className="workspace-composer relative z-10 rounded-[24px] border border-[#eae5ee] bg-white/94 px-4 py-2.5 shadow-[0_14px_34px_-24px_rgba(62,38,91,0.28)] transition focus-within:border-[#ceb8ef] focus-within:shadow-[0_18px_40px_-24px_rgba(139,92,246,0.28)]"
+      className="relative z-10 rounded-[24px] border border-[#e1e7ee] bg-white px-3 py-2.5 shadow-[0_18px_38px_-30px_rgba(22,28,38,0.18)] transition focus-within:border-[#bfd0f4] focus-within:shadow-[0_20px_44px_-30px_rgba(53,89,216,0.14)]"
     >
-      <textarea
-        ref={textareaRef}
-        value={composerValue}
-        onChange={(event) => onComposerChange(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.shiftKey) {
-            event.preventDefault()
-            event.currentTarget.form?.requestSubmit()
-          }
-        }}
-        rows={1}
-        placeholder={activeConversationId ? 'Ask Dhiti anything about your documents...' : 'Create a new chat to begin...'}
-        className="min-h-[24px] max-h-[120px] w-full resize-none overflow-y-auto bg-transparent px-0 py-0 text-sm leading-6 text-[#30273a] outline-none placeholder:text-[#aca3b3]"
-      />
-      <div className="mt-2 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+      <div className="flex items-end gap-2">
+        <button
+          type="button"
+          onClick={onUpload}
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#e1e6ed] bg-[#fbfcfe] text-[#5d6b7d] transition hover:border-[#cad4e3] hover:bg-white hover:text-[#2b3b4f]"
+          aria-label="Attach document"
+        >
+          <WorkspaceIcon kind="upload" />
+        </button>
+        <textarea
+          ref={textareaRef}
+          value={composerValue}
+          onChange={(event) => onComposerChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.shiftKey) {
+              event.preventDefault()
+              event.currentTarget.form?.requestSubmit()
+            }
+          }}
+          rows={1}
+          placeholder="Ask Dhiti about your documents..."
+          className="min-h-[44px] max-h-[128px] flex-1 resize-none overflow-y-auto bg-transparent px-1 py-2.5 text-[14px] leading-6 text-[#16202d] outline-none placeholder:text-[#8d98a7]"
+        />
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
-            onClick={onUpload}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-[#746b7d] transition hover:bg-[#f7f3fb] hover:text-[#6d45aa]"
-            aria-label="Upload files"
+            onClick={onOpenDocuments}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#e1e6ed] bg-[#fbfcfe] px-2.5 text-[11px] font-semibold text-[#5d6b7d] transition hover:border-[#cad4e3] hover:bg-white hover:text-[#2b3b4f]"
+            aria-label="Open documents"
           >
-            <WorkspaceIcon kind="upload" />
-            <span className="hidden sm:inline">Upload files</span>
+            <WorkspaceIcon kind="doc" className="h-3.5 w-3.5" />
+            <span>Doc</span>
           </button>
-        </div>
-        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={onToggleVoice}
             aria-pressed={isVoiceActive}
-            className={`relative z-10 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#ebe7ed] text-[#746b7d] transition hover:bg-[#f7f3fb] hover:text-[#6d45aa] ${
-              isVoiceActive ? 'bg-[#f4ecff] text-[#7842bd]' : 'bg-white'
+            className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border text-[#667486] transition ${
+              isVoiceActive
+                ? 'border-[#c7d6f5] bg-[#f3f7ff] text-[#3559d8]'
+                : 'border-[#e1e6ed] bg-white hover:border-[#cad4e3] hover:bg-[#fbfcfe] hover:text-[#2b3b4f]'
             }`}
             aria-label={isVoiceActive ? 'Stop voice input' : 'Start voice input'}
           >
@@ -180,8 +233,8 @@ function PromptComposer({
           </button>
           <button
             type="submit"
-            disabled={isSending || !composerValue.trim()}
-            className="relative z-10 inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-gradient-to-br from-[#8B5CF6] via-[#bd59ed] to-[#EC4899] text-white shadow-[0_8px_18px_-9px_rgba(139,92,246,0.9)] transition hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
+            disabled={isSending || !composerValue.trim() || (isDocumentModeEnabled && !hasSelectedDocuments)}
+            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#3559d8] text-white shadow-[0_14px_28px_-18px_rgba(53,89,216,0.72)] transition hover:translate-y-[-1px] hover:bg-[#2848b8] disabled:cursor-not-allowed disabled:bg-[#c3cedd] disabled:text-white/70 disabled:shadow-none disabled:hover:translate-y-0"
             aria-label={isSending ? 'Sending message' : 'Send message'}
           >
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
@@ -199,6 +252,7 @@ export function ChatPage() {
   const {
     activeConversationId,
     isConversationsLoading,
+    openMobileSidebar,
     refreshConversations,
     refreshConversationTimestamp,
     setConversationPreview,
@@ -212,13 +266,244 @@ export function ChatPage() {
   const [isVoiceActive, setIsVoiceActive] = useState(false)
   const [documentMode, setDocumentMode] = useState(false)
   const [isUpdatingDocumentMode, setIsUpdatingDocumentMode] = useState(false)
+  const [documents, setDocuments] = useState([])
+  const [isDocumentsLoading, setIsDocumentsLoading] = useState(false)
+  const [isUploadingDocument, setIsUploadingDocument] = useState(false)
+  const [selectedDocumentIdsByConversation, setSelectedDocumentIdsByConversation] = useState({})
   const [conversationTitle, setConversationTitle] = useState('Chat')
   const [conversationSubtitle, setConversationSubtitle] = useState('Select a conversation from the sidebar.')
   const [messages, setMessages] = useState([])
   const chatMessagesRef = useRef(null)
+  const fileInputRef = useRef(null)
+  const documentPickerRef = useRef(null)
+  const documentChipRef = useRef(null)
   const lastScrollTriggerRef = useRef('')
   const shouldAutoScrollRef = useRef(true)
   const forceAutoScrollRef = useRef(false)
+  const [isDocumentPickerOpen, setIsDocumentPickerOpen] = useState(false)
+
+  const selectedDocumentIds = useMemo(
+    () => (activeConversationId ? selectedDocumentIdsByConversation[activeConversationId] || [] : []),
+    [activeConversationId, selectedDocumentIdsByConversation],
+  )
+  const selectedDocuments = useMemo(
+    () => documents.filter((document) => selectedDocumentIds.includes(document.id)),
+    [documents, selectedDocumentIds],
+  )
+  const selectedDocumentSummary = useMemo(
+    () => getSelectedDocumentSummary(selectedDocuments),
+    [selectedDocuments],
+  )
+  const selectedDocumentBadge = selectedDocuments[0]?.name || selectedDocumentSummary
+  const typingLabel = documentMode && selectedDocumentIds.length > 0 ? 'Searching selected documents...' : 'Dhiti is thinking...'
+  const helpButton = (
+    <button
+      type="button"
+      className="fixed bottom-4 right-4 z-30 grid h-11 w-11 place-items-center rounded-full border border-[#dfe4ea] bg-white text-[#5d6b7d] shadow-[0_12px_24px_-18px_rgba(22,28,38,0.28)] transition hover:border-[#c7d6f5] hover:text-[#3559d8]"
+      aria-label="Help"
+    >
+      <span className="text-[1rem] leading-none">?</span>
+    </button>
+  )
+
+  const selectedDocumentControl = (
+    <div className="relative">
+      {documents.length > 0 ? (
+        <button
+          ref={documentChipRef}
+          type="button"
+          onClick={() => setIsDocumentPickerOpen((current) => !current)}
+          className={`inline-flex max-w-[48vw] items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-medium ${
+            selectedDocuments.length > 0
+              ? 'border-[#c7d6f5] bg-[#f3f7ff] text-[#3559d8]'
+              : 'border-[#e2e7ef] bg-white text-[#7a8798]'
+          }`}
+          aria-expanded={isDocumentPickerOpen}
+          aria-label="Select documents"
+        >
+          <WorkspaceIcon kind="doc" className={`h-3.5 w-3.5 ${selectedDocuments.length > 0 ? '' : 'text-[#7a8798]'}`} />
+          <span className="truncate">{selectedDocuments.length > 0 ? selectedDocumentBadge : 'Select document'}</span>
+        </button>
+      ) : null}
+
+      {isDocumentPickerOpen && documents.length > 0 ? (
+        <div
+          ref={documentPickerRef}
+          className="absolute left-0 top-[calc(100%+10px)] z-30 w-[280px] overflow-hidden rounded-[18px] border border-[#e4e8ef] bg-white p-2 shadow-[0_18px_42px_-26px_rgba(19,30,52,0.24)]"
+        >
+          <div className="px-2 py-1.5">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#8f98a6]">Documents</p>
+            <p className="mt-1 text-xs text-[#687689]">Select one or more documents for grounded answers.</p>
+          </div>
+          <div className="max-h-56 overflow-y-auto pr-1 app-scrollbar">
+            {documents.map((document) => {
+              const isSelected = selectedDocumentIds.includes(document.id)
+              return (
+                <button
+                  key={document.id}
+                  type="button"
+                  onClick={() => toggleSelectedDocument(document.id)}
+                  className={`flex w-full items-center gap-2 rounded-[14px] px-3 py-2 text-left transition ${
+                    isSelected ? 'bg-[#f3f7ff] text-[#244184]' : 'text-[#314055] hover:bg-[#f8fbff]'
+                  }`}
+                >
+                  <span
+                    className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border text-[10px] font-semibold ${
+                      isSelected ? 'border-[#bfd0f4] bg-white text-[#3559d8]' : 'border-[#e3e7ee] bg-white text-[#708094]'
+                    }`}
+                  >
+                    {document.fileType.slice(0, 2)}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{document.name}</span>
+                    <span className="mt-0.5 block text-[10px] uppercase tracking-[0.14em] text-[#8f9aaa]">{document.fileType}</span>
+                  </span>
+                  <span
+                    className={`ml-auto grid h-5 w-5 shrink-0 place-items-center rounded-full border ${
+                      isSelected ? 'border-[#3559d8] bg-[#3559d8] text-white' : 'border-[#d9e2ec] bg-white text-transparent'
+                    }`}
+                    aria-hidden="true"
+                  >
+                    ✓
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setIsDocumentPickerOpen(false)
+              navigate('/documents')
+            }}
+            className="mt-2 flex w-full items-center justify-center rounded-[14px] border border-[#e2e7ef] bg-white px-3 py-2 text-xs font-semibold text-[#556274] transition hover:border-[#cad4e3] hover:bg-[#fbfcfe]"
+          >
+            Open Documents
+          </button>
+        </div>
+      ) : null}
+    </div>
+  )
+
+  useEffect(() => {
+    if (!isDocumentPickerOpen) {
+      return undefined
+    }
+
+    const handlePointerDown = (event) => {
+      const target = event.target
+      const clickedInChip = documentChipRef.current && documentChipRef.current.contains(target)
+      const clickedInMenu = documentPickerRef.current && documentPickerRef.current.contains(target)
+
+      if (!clickedInChip && !clickedInMenu) {
+        setIsDocumentPickerOpen(false)
+      }
+    }
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setIsDocumentPickerOpen(false)
+      }
+    }
+
+    window.addEventListener('pointerdown', handlePointerDown)
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isDocumentPickerOpen])
+
+  const loadDocuments = useCallback(async () => {
+    setIsDocumentsLoading(true)
+
+    try {
+      const response = await apiClient.get('/documents')
+      const payload = Array.isArray(response.data) ? response.data : []
+      const normalizedDocuments = payload.map(normalizeChatDocument)
+      const validDocumentIds = new Set(normalizedDocuments.map((document) => document.id))
+
+      setDocuments(normalizedDocuments)
+      setSelectedDocumentIdsByConversation((current) => {
+        const nextEntries = Object.entries(current).map(([conversationId, documentIds]) => [
+          conversationId,
+          documentIds.filter((documentId) => validDocumentIds.has(documentId)),
+        ])
+
+        return Object.fromEntries(nextEntries)
+      })
+    } catch (error) {
+      setSubmitError((current) => current || getApiErrorMessage(error, 'Unable to load your uploaded documents.'))
+    } finally {
+      setIsDocumentsLoading(false)
+    }
+  }, [])
+
+  const setSelectedDocumentsForConversation = useCallback((conversationId, updater) => {
+    if (!conversationId) {
+      return
+    }
+
+    setSelectedDocumentIdsByConversation((current) => {
+      const previousIds = current[conversationId] || []
+      const nextIds = typeof updater === 'function' ? updater(previousIds) : updater
+
+      return {
+        ...current,
+        [conversationId]: Array.from(new Set(nextIds.filter(Boolean))),
+      }
+    })
+  }, [])
+
+  const toggleSelectedDocument = useCallback(
+    (documentId) => {
+      if (!activeConversationId) {
+        return
+      }
+
+      setSelectedDocumentsForConversation(activeConversationId, (current) =>
+        current.includes(documentId) ? current.filter((id) => id !== documentId) : [...current, documentId],
+      )
+    },
+    [activeConversationId, setSelectedDocumentsForConversation],
+  )
+
+  const triggerDocumentUpload = useCallback(() => {
+    fileInputRef.current?.click()
+  }, [])
+
+  const handleDocumentUpload = useCallback(
+    async (event) => {
+      const file = event.target.files?.[0]
+      event.target.value = ''
+      if (!file) {
+        return
+      }
+
+      setIsUploadingDocument(true)
+      setSubmitError('')
+
+      try {
+        const formData = new FormData()
+        formData.append('file', file)
+        const response = await apiClient.post('/documents/upload', formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        })
+
+        const uploadedDocumentId = response.data?.document_id
+        await loadDocuments()
+
+        if (documentMode && activeConversationId && uploadedDocumentId) {
+          setSelectedDocumentsForConversation(activeConversationId, (current) => [uploadedDocumentId, ...current])
+        }
+      } catch (error) {
+        setSubmitError(getApiErrorMessage(error, 'Unable to upload the selected document.'))
+      } finally {
+        setIsUploadingDocument(false)
+      }
+    },
+    [activeConversationId, documentMode, loadDocuments, setSelectedDocumentsForConversation],
+  )
 
   const scrollChatToBottom = useCallback((reason) => {
     const container = chatMessagesRef.current
@@ -271,6 +556,10 @@ export function ChatPage() {
 
         setConversationTitle((conversation.title || 'New Conversation').trim() || 'New Conversation')
         setDocumentMode(Boolean(conversation.document_mode))
+        console.log(`[Document Mode] enabled=${Boolean(conversation.document_mode)}`)
+        console.log(
+          `[Document Mode] selected_document_ids=${JSON.stringify(selectedDocumentIdsByConversation[conversationId] || [])}`,
+        )
         setConversationSubtitle(
           normalizedMessages.length > 0
             ? `${normalizedMessages.length} message${normalizedMessages.length > 1 ? 's' : ''}`
@@ -292,7 +581,7 @@ export function ChatPage() {
         }
       }
     },
-    [setConversationPreview],
+    [selectedDocumentIdsByConversation, setConversationPreview],
   )
 
   useEffect(() => {
@@ -306,6 +595,14 @@ export function ChatPage() {
 
     return () => window.clearTimeout(timeoutId)
   }, [activeConversationId, isConversationsLoading, loadConversation])
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      loadDocuments()
+    }, 0)
+
+    return () => window.clearTimeout(timeoutId)
+  }, [loadDocuments])
 
   useEffect(() => {
     const lastMessage = messages[messages.length - 1]
@@ -354,6 +651,11 @@ export function ChatPage() {
       return
     }
 
+     if (documentMode && selectedDocumentIds.length === 0) {
+      setSubmitError('Select a document first, then ask your question in Document Mode.')
+      return
+    }
+
     setSubmitError('')
     setIsSending(true)
     setComposerValue('')
@@ -388,9 +690,13 @@ export function ChatPage() {
       ])
 
       // The backend saves both user and assistant messages, so reload after the request completes.
+      console.log(`[Chat Payload] document_mode=${documentMode}`)
+      console.log(`[Chat Payload] document_ids=${JSON.stringify(documentMode ? selectedDocumentIds : [])}`)
       await apiClient.post('/chat/complete', {
         conversation_id: conversationId,
         message: content,
+        document_mode: documentMode,
+        document_ids: documentMode ? selectedDocumentIds : [],
       })
       logFrontendPerf('chat_response_received', performance.now() - frontendRequestStartedAt, 'path=/chat/complete')
 
@@ -426,6 +732,8 @@ export function ChatPage() {
 
     // Document mode tells the backend to include RAG context from uploaded files.
     const nextValue = !documentMode
+    console.log(`[Document Mode] enabled=${nextValue}`)
+    console.log(`[Document Mode] selected_document_ids=${JSON.stringify(selectedDocumentIds)}`)
     setIsUpdatingDocumentMode(true)
     setDocumentMode(nextValue)
 
@@ -448,19 +756,46 @@ export function ChatPage() {
       composerValue={composerValue}
       isSending={isSending}
       isVoiceActive={isVoiceActive}
+      isDocumentModeEnabled={documentMode}
+      hasSelectedDocuments={selectedDocumentIds.length > 0}
       onComposerChange={setComposerValue}
       onSubmit={submitMessage}
       onToggleVoice={() => setIsVoiceActive((current) => !current)}
-      onUpload={() => navigate('/documents')}
+      onUpload={() => (activeConversationId ? triggerDocumentUpload() : navigate('/documents'))}
+      onOpenDocuments={() => navigate('/documents')}
     />
   )
 
   if (isMessagesLoading || isConversationsLoading) {
     return (
-      <div className="flex h-full min-h-0 items-center justify-center px-6">
-        <div className="text-center">
-          <DhitiOrb compact />
-          <p className="mt-5 text-sm font-semibold text-[#7c6a91]">Preparing your workspace...</p>
+      <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[#f8f8f6]">
+        <div className="flex-1 overflow-hidden px-4 py-4 sm:px-6 lg:px-8">
+          <div className="mx-auto flex h-full w-full max-w-[860px] flex-col gap-4">
+            <div className="flex items-center justify-between border-b border-[#e7ebf0] pb-3">
+              <div>
+                <p className="text-[13px] font-semibold tracking-[-0.02em] text-[#16202d]">Loading conversation</p>
+                <p className="mt-1 text-[11px] text-[#7e8897]">Preparing the latest messages and document context.</p>
+              </div>
+              <span className="rounded-full border border-[#e3ebf6] bg-[#f8fbff] px-2.5 py-1 text-[10.5px] font-semibold text-[#4a5f7b]">
+                Loading
+              </span>
+            </div>
+            <div className="space-y-4 pb-2">
+              <SkeletonMessage role="assistant" lines={3} />
+              <SkeletonMessage role="user" lines={2} />
+              <SkeletonMessage role="assistant" lines={4} />
+            </div>
+          </div>
+        </div>
+        <div className="flex-none border-t border-[#e7ebf0] bg-[#f8f8f6]/92 px-4 py-3 backdrop-blur sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-[860px]">
+            <div className="rounded-[20px] border border-[#e2e7ee] bg-white/96 px-3 py-2.5 shadow-[0_14px_36px_-28px_rgba(22,28,38,0.12)]">
+              <div className="space-y-2">
+                <div className="chat-skeleton h-4 w-32 rounded-full" />
+                <div className="chat-skeleton h-4 w-3/4 rounded-full" />
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     )
@@ -468,117 +803,174 @@ export function ChatPage() {
 
   if (messages.length === 0) {
     return (
-      <div className="workspace-empty-state relative flex h-full min-h-0 overflow-hidden px-4 py-8 sm:px-6 lg:px-8">
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          <span className="workspace-glow workspace-glow-left" />
-          <span className="workspace-glow workspace-glow-right" />
-        </div>
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: 'easeOut' }}
-          className="relative m-auto w-full max-w-[920px]"
-        >
-          <div className="text-center">
-            <DhitiOrb />
-            <p className="mt-6 bg-gradient-to-r from-[#8B5CF6] via-[#cf62df] to-[#EC4899] bg-clip-text font-display text-lg font-semibold text-transparent">
-              Hello, welcome back
-            </p>
-            <h2 className="mt-1 font-display text-2xl font-semibold tracking-[-0.045em] text-[#211b27] sm:text-4xl">
-              How can Dhiti assist you today?
-            </h2>
-            <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-[#8c8492]">
-              Bring your documents into focus, uncover useful context, and continue the conversation naturally.
-            </p>
-          </div>
-
-          <div className="mx-auto mt-8 max-w-[760px]">
-            <div className="mb-3 flex justify-end">
+      <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[#f8f8f6]">
+        <div className="sticky top-0 z-20 border-b border-[#e7ebf0] bg-[#f8f8f6]/92 backdrop-blur">
+          <div className="flex w-full items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
+            <div className="flex min-w-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={openMobileSidebar}
+                className="inline-flex rounded-full border border-[#e1e6ed] bg-white p-1.5 text-[#5f6c7d] transition hover:border-[#cad4e3] hover:bg-[#fbfcfe] md:hidden"
+                aria-label="Open sidebar"
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h16" />
+                </svg>
+              </button>
+              {selectedDocumentControl}
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="flex items-center gap-1.5 rounded-full border border-[#dfe6ef] bg-[#f8fbff] px-2.5 py-1 text-[10.5px] font-semibold text-[#4a5f7b]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" />
+                Ready
+              </span>
+              <button
+                type="button"
+                onClick={() => navigate('/documents')}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#e2e7ef] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#556274] transition hover:border-[#cad4e3] hover:bg-[#fbfcfe]"
+              >
+                <WorkspaceIcon kind="doc" className="h-3.5 w-3.5" />
+                Documents
+              </button>
               <button
                 type="button"
                 onClick={toggleDocumentMode}
                 disabled={!activeConversationId || isUpdatingDocumentMode}
-                className={`rounded-full border px-3 py-1.5 text-[10px] font-semibold transition ${
-                  documentMode
-                    ? 'border-[#d7c6f7] bg-[#f7f1ff] text-[#7c42bd]'
-                    : 'border-[#eee9f3] bg-[#fcfbfd] text-[#94899e]'
-                } disabled:cursor-not-allowed disabled:opacity-60`}
+                className="disabled:cursor-not-allowed disabled:opacity-60"
                 aria-pressed={documentMode}
               >
-                {isUpdatingDocumentMode ? 'Saving...' : `Document Mode ${documentMode ? 'ON' : 'OFF'}`}
+                <DocumentModePill enabled={documentMode} isBusy={isUpdatingDocumentMode} />
               </button>
             </div>
-            {composer}
-            {!activeConversationId ? (
-              <p className="mt-3 text-center text-xs font-medium text-[#a59baa]">
-                Create a new chat from the sidebar to begin your workspace session.
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-hidden px-4 py-3 sm:px-6 lg:px-8">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, ease: 'easeOut' }}
+            className="mx-auto flex h-full w-full max-w-[900px] flex-col items-center justify-center"
+          >
+            <div className="mx-auto max-w-[640px] text-center">
+              <span
+                className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-[#3559d8] text-[1.2rem] font-semibold text-white shadow-[0_14px_28px_-18px_rgba(53,89,216,0.46)]"
+                style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+              >
+                D
+              </span>
+              <h2
+                className="mt-5 text-[1.8rem] font-semibold tracking-[-0.04em] text-[#16202d] sm:text-[2.45rem]"
+                style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+              >
+                Ask Dhiti anything from your documents.
+              </h2>
+              <p className="mx-auto mt-3 max-w-2xl text-[14px] leading-6 text-[#5d697a]">
+                Upload a document, enable Document Mode, and get grounded answers with evidence.
               </p>
-            ) : null}
+            </div>
+
+            <div className="mx-auto mt-7 grid w-full max-w-[560px] gap-2.5 sm:grid-cols-2">
+              {suggestedActions.map((action, index) => (
+                <motion.button
+                  key={action.title}
+                  type="button"
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.06 * index + 0.08, duration: 0.28 }}
+                  onClick={() => handleSuggestedAction(action)}
+                  className="group flex items-start gap-2.5 rounded-[14px] border border-[#e4e8ee] bg-white/84 px-3.5 py-3 text-left transition hover:-translate-y-0.5 hover:border-[#cad4e3] hover:bg-white"
+                >
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[12px] bg-[#f4f7fb] text-[#3559d8] transition group-hover:bg-[#edf3ff] group-hover:text-[#2848b8]">
+                    <WorkspaceIcon kind={action.icon} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[13px] font-semibold leading-5 text-[#1f2d3d]">{action.title}</span>
+                    <span className="mt-1 block text-[11px] leading-5 text-[#6d7888]">{action.description}</span>
+                  </span>
+                </motion.button>
+              ))}
+            </div>
+          </motion.div>
+        </div>
+
+        <div className="flex-none border-t border-[#e7ebf0] bg-[#f8f8f6]/92 px-4 py-3 backdrop-blur sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-[860px] space-y-2.5">
+            {composer}
+            <p className="text-center text-[11px] font-medium leading-5 text-[#8c97a4]">
+              Dhiti grounds answers in your documents. Always verify important details.
+            </p>
             {submitError ? (
-              <p className="mt-3 rounded-xl border border-[#f8bfd7] bg-[#fff4f8] px-3 py-2 text-sm text-[#a63768]">{submitError}</p>
+              <p className="rounded-xl border border-[#f8bfd7] bg-[#fff4f8] px-3 py-2 text-sm text-[#a63768]">{submitError}</p>
             ) : null}
             {messagesError ? (
-              <p className="mt-3 rounded-xl border border-[#f8bfd7] bg-[#fff4f8] px-3 py-2 text-sm text-[#a63768]">{messagesError}</p>
+              <p className="rounded-xl border border-[#f8bfd7] bg-[#fff4f8] px-3 py-2 text-sm text-[#a63768]">{messagesError}</p>
             ) : null}
           </div>
+        </div>
 
-          <div className="mx-auto mt-4 grid max-w-[760px] gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {suggestedActions.map((action, index) => (
-              <motion.button
-                key={action.title}
-                type="button"
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.08 * index + 0.12, duration: 0.35 }}
-                onClick={() => handleSuggestedAction(action)}
-                className="group rounded-2xl border border-[#efebf1] bg-white/80 p-3.5 text-left shadow-[0_12px_30px_-24px_rgba(58,42,73,0.42)] transition hover:-translate-y-1 hover:border-[#dbc8f5] hover:bg-white hover:shadow-[0_18px_34px_-22px_rgba(116,76,165,0.34)]"
-              >
-                <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#f8f4fc] text-[#8055ae] transition group-hover:bg-[#f3ebff] group-hover:text-[#7c42bd]">
-                  <WorkspaceIcon kind={action.icon} />
-                </span>
-                <span className="mt-3 block text-xs font-semibold leading-5 text-[#42394b]">{action.title}</span>
-                <span className="mt-1 block text-[10px] leading-4 text-[#99919f]">{action.description}</span>
-              </motion.button>
-            ))}
-          </div>
-        </motion.div>
+        {helpButton}
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".pdf,.docx,.txt"
+          className="hidden"
+          onChange={handleDocumentUpload}
+        />
       </div>
     )
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <div className="flex items-center justify-between border-b border-[#f2eff4] px-4 py-3 sm:px-6">
-        <div className="min-w-0">
-          <p className="truncate font-display text-base font-semibold tracking-tight text-[#332a3c]">{conversationTitle}</p>
-          <p className="mt-0.5 text-[11px] font-medium text-[#a199a5]">{conversationSubtitle}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={toggleDocumentMode}
-            disabled={!activeConversationId || isUpdatingDocumentMode}
-            className={`rounded-full border px-3 py-1.5 text-[10px] font-semibold transition ${
-              documentMode
-                ? 'border-[#d7c6f7] bg-[#f7f1ff] text-[#7c42bd]'
-                : 'border-[#eee9f3] bg-[#fcfbfd] text-[#94899e]'
-            } disabled:cursor-not-allowed disabled:opacity-60`}
-            aria-pressed={documentMode}
-          >
-            {isUpdatingDocumentMode ? 'Saving...' : `Document Mode ${documentMode ? 'ON' : 'OFF'}`}
-          </button>
-          <span className="rounded-full border border-[#eee9f3] bg-[#fcfbfd] px-2.5 py-1 text-[10px] font-semibold text-[#94899e]">
-            {messageCountLabel}
-          </span>
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[#f8f8f6]">
+      <div className="sticky top-0 z-20 border-b border-[#e7ebf0] bg-[#f8f8f6]/92 backdrop-blur">
+        <div className="flex w-full items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={openMobileSidebar}
+              className="inline-flex rounded-full border border-[#e1e6ed] bg-white p-2 text-[#5f6c7d] transition hover:border-[#cad4e3] hover:bg-[#fbfcfe] md:hidden"
+              aria-label="Open sidebar"
+            >
+              <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+            </button>
+            {selectedDocumentControl}
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="flex items-center gap-1.5 rounded-full border border-[#dfe6ef] bg-[#f8fbff] px-2.5 py-1 text-[11px] font-semibold text-[#4a5f7b]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" />
+              Ready
+            </span>
+            <button
+              type="button"
+              onClick={() => navigate('/documents')}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#e2e7ef] bg-white px-3 py-1.5 text-xs font-semibold text-[#556274] transition hover:border-[#cad4e3] hover:bg-[#fbfcfe]"
+            >
+              <WorkspaceIcon kind="doc" className="h-3.5 w-3.5" />
+              Documents
+            </button>
+            <button
+              type="button"
+              onClick={toggleDocumentMode}
+              disabled={!activeConversationId || isUpdatingDocumentMode}
+              className="disabled:cursor-not-allowed disabled:opacity-60"
+              aria-pressed={documentMode}
+            >
+              <DocumentModePill enabled={documentMode} isBusy={isUpdatingDocumentMode} />
+            </button>
+          </div>
         </div>
       </div>
 
-      <div ref={chatMessagesRef} onScroll={handleMessagesScroll} className="flex-1 min-h-0 overflow-y-auto px-4 py-5 app-scrollbar sm:px-6 lg:px-10">
+      <div ref={chatMessagesRef} onScroll={handleMessagesScroll} className="flex-1 min-h-0 overflow-y-auto px-4 py-6 app-scrollbar sm:px-6 lg:px-8">
         <div className="mx-auto max-w-[860px]">
           {messagesError ? (
-            <div className="rounded-2xl border border-[#f8bfd7] bg-[#fff4f8] px-4 py-3 text-sm text-[#a63768]">{messagesError}</div>
+            <div className="mb-4 rounded-2xl border border-[#f8bfd7] bg-[#fff4f8] px-4 py-3 text-sm text-[#a63768]">{messagesError}</div>
           ) : null}
-          <div className="space-y-5">
+          <div className="space-y-6 pb-4">
             {messages.map((message) =>
               message.role === 'user' ? (
                 <UserMessageBubble key={message.id} content={message.content} timestamp={message.timestampLabel} />
@@ -586,19 +978,32 @@ export function ChatPage() {
                 <AiMessageBubble key={message.id} content={message.content} timestamp={message.timestampLabel} />
               ),
             )}
-            {isSending ? <TypingIndicator /> : null}
+            {isSending ? <TypingIndicator label={typingLabel} /> : null}
           </div>
         </div>
       </div>
 
-      <div className="flex-none border-t border-[#f2eff4] bg-white/90 px-4 py-4 backdrop-blur sm:px-6">
-        <div className="mx-auto max-w-[760px]">
+      <div className="flex-none border-t border-[#e7ebf0] bg-[#f8f8f6]/92 px-4 py-4 backdrop-blur sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-[860px] space-y-3">
           {composer}
+          <p className="text-center text-[11px] font-medium leading-5 text-[#8c97a4]">
+            Dhiti grounds answers in your documents. Always verify important details.
+          </p>
           {submitError ? (
-            <p className="mt-2 rounded-xl border border-[#f8bfd7] bg-[#fff4f8] px-3 py-2 text-sm text-[#a63768]">{submitError}</p>
+            <p className="rounded-xl border border-[#f8bfd7] bg-[#fff4f8] px-3 py-2 text-sm text-[#a63768]">{submitError}</p>
           ) : null}
         </div>
       </div>
+
+      {helpButton}
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".pdf,.docx,.txt"
+        className="hidden"
+        onChange={handleDocumentUpload}
+      />
     </div>
   )
 }

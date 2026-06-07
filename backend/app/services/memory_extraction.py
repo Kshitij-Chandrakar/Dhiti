@@ -1,10 +1,14 @@
 from dataclasses import dataclass
 from datetime import datetime
+import logging
 import re
 from typing import Iterable
 
+from app.config import settings
 from app.models import Memory
 from app.services.memory_retrieval import sync_memory_embedding
+
+logger = logging.getLogger(__name__)
 
 
 # Default importance values keep important facts like name or goals above small preferences.
@@ -94,6 +98,10 @@ def _is_low_value(message: str) -> bool:
     return normalized in LOW_VALUE_MESSAGES
 
 
+def _is_development_mode() -> bool:
+    return str(settings.node_env).strip().lower() != "production"
+
+
 def _candidate(content: str, memory_type: str) -> ExtractedMemory:
     return ExtractedMemory(
         content=content,
@@ -150,8 +158,8 @@ def extract_memories_from_message(message: str) -> list[ExtractedMemory]:
         return []
 
     identity_patterns = (
-        re.compile(r"\bmy name is\s+([a-zA-Z][a-zA-Z' -]{0,48})", re.IGNORECASE),
-        re.compile(r"\bcall me\s+([a-zA-Z][a-zA-Z' -]{0,48})", re.IGNORECASE),
+        re.compile(r"^\s*my name is\s+([a-zA-Z][a-zA-Z' -]{0,48})\s*[.!]?\s*$", re.IGNORECASE),
+        re.compile(r"^\s*call me\s+([a-zA-Z][a-zA-Z' -]{0,48})\s*[.!]?\s*$", re.IGNORECASE),
     )
     for pattern in identity_patterns:
         match = pattern.search(normalized)
@@ -305,7 +313,14 @@ async def store_memory_candidate(
         source_conversation_id=source_conversation_id,
     )
     await memory.insert()
-    print("Stored memory in MongoDB:", str(memory.id), memory.content)
+    if _is_development_mode():
+        logger.info(
+            "memory_stored memory_id=%s user_id=%s memory_type=%s importance_score=%s",
+            str(memory.id),
+            user_id,
+            candidate.memory_type,
+            candidate.importance_score,
+        )
     sync_memory_embedding(memory)
     return memory
 
@@ -356,15 +371,13 @@ async def repair_memory_classifications(user_id: str) -> list[Memory]:
         corrected_type = classify_memory_content(memory.content, memory.memory_type)
         if corrected_type == memory.memory_type:
             continue
-        print(
-            "Repairing memory classification:",
-            str(memory.id),
-            memory.content,
-            "from",
-            memory.memory_type,
-            "to",
-            corrected_type,
-        )
+        if _is_development_mode():
+            logger.info(
+                "memory_classification_repaired memory_id=%s from=%s to=%s",
+                str(memory.id),
+                memory.memory_type,
+                corrected_type,
+            )
         memory.memory_type = corrected_type
         memory.importance_score = MEMORY_IMPORTANCE.get(corrected_type, memory.importance_score)
         memory.updated_at = datetime.utcnow()

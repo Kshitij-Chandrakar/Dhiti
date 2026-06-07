@@ -7,14 +7,6 @@ import { apiClient } from '../../lib/apiClient'
 import { formatRelativeTime, getApiErrorMessage } from '../../lib/uiHelpers'
 import { AppSidebar } from './AppSidebar'
 
-const pageTitleByPath = {
-  '/app': 'Chat Workspace',
-  '/documents': 'Documents',
-  '/settings': 'Settings',
-  '/settings/appearance': 'Settings',
-  '/settings/memory': 'Settings',
-}
-
 const DEFAULT_CONVERSATION_PREVIEW = 'Open conversation to continue'
 
 function logAppShellPerf(label, durationMs, extra = '') {
@@ -51,6 +43,7 @@ export function AppShell() {
   const [isConversationsLoading, setIsConversationsLoading] = useState(true)
   const [conversationsError, setConversationsError] = useState('')
   const [isCreatingConversation, setIsCreatingConversation] = useState(false)
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const [pendingDeleteConversation, setPendingDeleteConversation] = useState(null)
   const [isDeletingConversation, setIsDeletingConversation] = useState(false)
@@ -252,13 +245,13 @@ export function AppShell() {
     }
   }
 
-  const activePageTitle = pageTitleByPath[location.pathname] ?? 'Workspace'
   const outletContext = useMemo(
     () => ({
       activeConversationId,
       conversations,
       conversationsError,
       isConversationsLoading,
+      openMobileSidebar: () => setIsMobileSidebarOpen(true),
       refreshConversations: loadConversations,
       refreshConversationTimestamp,
       setConversationPreview,
@@ -290,10 +283,15 @@ export function AppShell() {
   }, [])
 
   return (
-    <div className="workspace-shell h-screen overflow-hidden bg-[#f4f4f6]">
-      <div className="mx-auto flex h-full w-full max-w-[1680px] gap-2 p-2 sm:p-3 lg:gap-3 lg:p-4">
-        <div className="hidden shrink-0 md:sticky md:top-2 md:block md:h-[calc(100vh-1rem)] md:w-[248px] lg:top-4 lg:h-[calc(100vh-2rem)]">
+    <div className="workspace-shell h-screen overflow-hidden bg-[#f8f8f6]">
+      <div className="flex h-full w-full gap-0 p-0">
+        <div
+          className={`hidden shrink-0 transition-[width] duration-200 md:sticky md:top-0 md:block md:h-screen ${
+            isSidebarCollapsed ? 'md:w-[60px] lg:w-[60px]' : 'md:w-[280px] lg:w-[280px]'
+          }`}
+        >
           <AppSidebar
+            isCollapsed={isSidebarCollapsed}
             activeConversationId={activeConversationId}
             conversations={conversations}
             errorMessage={conversationsError}
@@ -305,54 +303,13 @@ export function AppShell() {
             onLogout={handleLogout}
             onNewChat={handleNewChat}
             onRetryConversations={loadConversations}
+            onToggleCollapse={() => setIsSidebarCollapsed((current) => !current)}
             userEmail={user?.email}
             userRole={user?.role}
           />
         </div>
 
-        <main className="workspace-panel-shadow relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[1.7rem] border border-white bg-white/95">
-          <header className="flex min-h-[64px] items-center justify-between border-b border-[#f0edf4] px-4 py-3 sm:px-5">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setIsMobileSidebarOpen(true)}
-                className="inline-flex rounded-xl border border-[#e7e2ee] p-2 text-[#665d73] transition hover:border-[#d7c6f7] hover:bg-[#faf8ff] md:hidden"
-                aria-label="Open sidebar"
-              >
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
-                  <path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h16" />
-                </svg>
-              </button>
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#eee9f5] bg-white px-3 py-1.5 shadow-sm">
-                <span className="relative h-5 w-5 rounded-full bg-gradient-to-br from-[#8B5CF6] via-[#c45ff3] to-[#EC4899]">
-                  <span className="absolute inset-[5px] rounded-full bg-white/90" />
-                </span>
-                <span className="text-xs font-semibold text-[#352d42]">Dhiti workspace</span>
-                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-[#8e849c]" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="m8 10 4 4 4-4" />
-                </svg>
-              </div>
-              <span className="hidden text-xs font-medium text-[#a197ac] sm:inline">{activePageTitle}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="hidden items-center gap-1.5 rounded-full border border-[#e8f3ed] bg-[#fbfffc] px-2.5 py-1.5 text-[11px] font-semibold text-[#53826a] sm:inline-flex">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#62c98d]" />
-                Ready
-              </span>
-              <button
-                type="button"
-                onClick={() => navigate('/documents')}
-                className="hidden items-center gap-1.5 rounded-xl border border-[#ebe6f0] bg-white px-3 py-2 text-xs font-semibold text-[#5e5569] transition hover:border-[#d6c4f2] hover:bg-[#fbf9ff] sm:inline-flex"
-              >
-                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M14 3v5h5M9 13h6M9 17h6" />
-                </svg>
-                Documents
-              </button>
-            </div>
-          </header>
-
+        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#f8f8f6]">
           <div className="flex-1 overflow-hidden">
             <Outlet context={outletContext} />
           </div>
@@ -363,6 +320,7 @@ export function AppShell() {
         <div className="fixed inset-0 z-40 flex md:hidden">
           <div className="h-full w-[86%] max-w-[320px] p-2">
             <AppSidebar
+              isCollapsed={false}
               activeConversationId={activeConversationId}
               conversations={conversations}
               errorMessage={conversationsError}
@@ -375,6 +333,7 @@ export function AppShell() {
               onLogout={handleLogout}
               onNewChat={handleNewChat}
               onRetryConversations={loadConversations}
+              onToggleCollapse={() => setIsSidebarCollapsed((current) => !current)}
               userEmail={user?.email}
               userRole={user?.role}
             />

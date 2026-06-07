@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
-import { AuthPageShell } from '../../components/layout/AuthPageShell'
+import registerSceneAsset from '../../assets/auth/reister/register-scene-full.png'
+import { AuthHomeButton } from '../../components/auth/AuthHomeButton'
+import { AuthWordmark } from '../../components/auth/AuthWordmark'
 import { useAuth } from '../../contexts/AuthContext'
 
 function UserIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7">
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7">
       <path strokeLinecap="round" strokeLinejoin="round" d="M20 21a8 8 0 0 0-16 0" />
       <circle cx="12" cy="8.5" r="3.5" />
     </svg>
@@ -15,7 +17,7 @@ function UserIcon() {
 
 function EmailIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7">
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7">
       <path strokeLinecap="round" strokeLinejoin="round" d="M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v9A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-9Z" />
       <path strokeLinecap="round" strokeLinejoin="round" d="m5.5 7 6.1 4.6a1 1 0 0 0 1.2 0L19 7" />
     </svg>
@@ -24,7 +26,7 @@ function EmailIcon() {
 
 function LockIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7">
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7">
       <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 10V8.5a4.5 4.5 0 0 1 9 0V10" />
       <rect x="5.5" y="10" width="13" height="10" rx="2.5" />
       <path strokeLinecap="round" strokeLinejoin="round" d="M12 13.5v3" />
@@ -48,6 +50,19 @@ function GitHubIcon() {
     <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" aria-hidden="true" fill="currentColor">
       <path d="M12 .5A11.5 11.5 0 0 0 8.36 22.9c.58.1.8-.25.8-.56v-2.1c-3.25.71-3.94-1.57-3.94-1.57-.53-1.34-1.3-1.7-1.3-1.7-1.06-.73.08-.72.08-.72 1.17.08 1.79 1.2 1.79 1.2 1.03 1.79 2.7 1.27 3.36.97.1-.75.41-1.27.74-1.56-2.6-.3-5.34-1.3-5.34-5.79 0-1.28.46-2.33 1.2-3.15-.12-.3-.52-1.52.12-3.17 0 0 .98-.32 3.2 1.2a11.08 11.08 0 0 1 5.82 0c2.22-1.52 3.2-1.2 3.2-1.2.64 1.65.24 2.87.12 3.17.75.82 1.2 1.87 1.2 3.15 0 4.5-2.75 5.48-5.36 5.78.42.36.79 1.07.79 2.16v3.2c0 .31.22.67.81.56A11.5 11.5 0 0 0 12 .5Z" />
     </svg>
+  )
+}
+
+function RegisterIllustration() {
+  return (
+    <div className="relative mt-4 hidden w-full max-w-[35rem] lg:block" aria-hidden="true">
+      <div className="pointer-events-none absolute -left-10 top-8 h-56 w-56 rounded-full bg-[rgba(53,93,200,0.052)] blur-3xl" />
+      <img
+        src={registerSceneAsset}
+        alt=""
+        className="relative z-10 max-h-[22rem] w-full object-contain object-left drop-shadow-[0_26px_48px_rgba(22,32,45,0.11)] xl:max-h-[24rem]"
+      />
+    </div>
   )
 }
 
@@ -81,153 +96,168 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthPageShell
-      title="Create account"
-      subtitle="Start your premium Dhiti experience"
-      headerRightContent={
-        <div className="flex items-center whitespace-nowrap text-[#8B5CF6]">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 text-[18px] font-medium text-[#8B5CF6] transition hover:text-[#7c3aed]"
-          >
-            <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6" />
-            </svg>
-            Home
-          </Link>
-          <span className="mx-3 h-6 w-px bg-[#ddd6ee]" />
-          <Link to="/login" className="text-[18px] font-medium text-[#8B5CF6] transition hover:text-[#7c3aed]">
-            Sign in
-          </Link>
-        </div>
-      }
-      brandSize={36}
-      brandGap={12}
-      rightIllustrationClassName="right-[3%] bottom-[6.5%] w-[clamp(308px,26.4vw,473px)] xl:right-[4%] xl:bottom-[5.5%]"
-      cardClassName="!w-[460px] !min-w-[460px] !max-w-[460px] !rounded-[24px] !border-white/90 !bg-white/95 !px-[32px] !py-[28px] !shadow-[0_20px_40px_-28px_rgba(80,62,122,0.28)]"
-      headerClassName="mb-4"
-      contentClassName="!mt-4"
-      titleGroupClassName="text-left mb-0"
-      titleClassName="mb-1 whitespace-nowrap !text-[28px] sm:!text-[28px] lg:!text-[28px] !font-bold !leading-[1] !tracking-[-0.02em]"
-      subtitleClassName="!mt-0 !mb-0 !text-[14px] sm:!text-[14px] lg:!text-[14px] !font-medium !leading-[1.3] !tracking-[-0.01em]"
-    >
-      <div className="space-y-0">
-        <form className="space-y-4" onSubmit={handleSubmit}>
-          <label className="relative block">
-            <span className="pointer-events-none absolute left-6 top-1/2 -translate-y-1/2 text-[#b5bdd0]">
-              <UserIcon />
-            </span>
-            <input
-              required
-              minLength={3}
-              name="username"
-              value={form.username}
-              onChange={handleChange}
-              className="h-[52px] w-full rounded-[14px] border border-[#e8e8ef] bg-white pl-14 pr-6 text-[14px] text-[#1e285a] outline-none transition placeholder:text-[#8f9bb6] focus:border-[#8B5CF6] focus:ring-4 focus:ring-[#8B5CF6]/10"
-              placeholder="Enter your username"
-            />
-          </label>
-
-          <label className="relative block">
-            <span className="pointer-events-none absolute left-6 top-1/2 -translate-y-1/2 text-[#b5bdd0]">
-              <EmailIcon />
-            </span>
-            <input
-              required
-              type="email"
-              name="email"
-              value={form.email}
-              onChange={handleChange}
-              className="h-[52px] w-full rounded-[14px] border border-[#e8e8ef] bg-white pl-14 pr-6 text-[14px] text-[#1e285a] outline-none transition placeholder:text-[#8f9bb6] focus:border-[#8B5CF6] focus:ring-4 focus:ring-[#8B5CF6]/10"
-              placeholder="Enter your email"
-            />
-          </label>
-
-          <label className="relative block">
-            <span className="pointer-events-none absolute left-6 top-1/2 -translate-y-1/2 text-[#b5bdd0]">
-              <LockIcon />
-            </span>
-            <input
-              required
-              minLength={8}
-              type={showPassword ? 'text' : 'password'}
-              name="password"
-              value={form.password}
-              onChange={handleChange}
-              className="h-[52px] w-full rounded-[14px] border border-[#e8e8ef] bg-white pl-14 pr-[5.5rem] text-[14px] text-[#1e285a] outline-none transition placeholder:text-[#8f9bb6] focus:border-[#8B5CF6] focus:ring-4 focus:ring-[#8B5CF6]/10"
-              placeholder="Create password"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((current) => !current)}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-[14px] font-semibold text-[#8B5CF6] transition hover:text-[#7c3aed]"
-            >
-              {showPassword ? 'Hide' : 'Show'}
-            </button>
-          </label>
-
-          {error ? (
-            <p className="rounded-xl border border-[#f8bfd7] bg-[#fff4f8] px-3 py-2 text-sm text-[#a63768]">{error}</p>
-          ) : null}
-
-          <label className="flex items-start gap-3 rounded-[12px] py-1 text-[14px] leading-[1.4] text-[#9aa3bb]">
-            <input
-              type="checkbox"
-              required
-              className="mt-1 h-5 w-5 rounded-[4px] border-[#d6d8e8] text-[#8B5CF6] focus:ring-[#8B5CF6]/20"
-            />
-            <span>
-              I agree to the{' '}
-              <a href="#" className="font-medium text-[#8B5CF6] transition hover:text-[#7c3aed]">
-                Terms
-              </a>{' '}
-              &amp;{' '}
-              <a href="#" className="font-medium text-[#8B5CF6] transition hover:text-[#7c3aed]">
-                Privacy Policy
-              </a>
-            </span>
-          </label>
-
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="mt-1 inline-flex h-[56px] w-full items-center justify-center rounded-[14px] bg-gradient-to-r from-[#8B5CF6] via-[#B45BF3] to-[#FB7185] px-5 text-[14px] font-bold tracking-[-0.01em] text-white shadow-[0_18px_34px_-24px_rgba(139,92,246,0.72)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-70"
-          >
-            {isSubmitting ? 'Creating...' : 'Signup'}
-          </button>
-
-          <div className="relative my-4 flex items-center">
-            <div className="h-px flex-1 bg-[#ece5f5]" />
-            <span className="px-3 text-[13px] text-[#c4c7d8]">or continue with</span>
-            <div className="h-px flex-1 bg-[#ece5f5]" />
-          </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              className="inline-flex h-[44px] items-center justify-center gap-2 rounded-[12px] border border-[#ece5f5] bg-white px-4 text-[15px] font-medium text-[#3f4b67] shadow-[0_10px_20px_-16px_rgba(80,62,122,0.22)] transition hover:bg-[#fcfaff]"
-            >
-              <GoogleIcon />
-              Google
-            </button>
-            <button
-              type="button"
-              className="inline-flex h-[44px] items-center justify-center gap-2 rounded-[12px] border border-[#ece5f5] bg-white px-4 text-[15px] font-medium text-[#3f4b67] shadow-[0_10px_20px_-16px_rgba(80,62,122,0.22)] transition hover:bg-[#fcfaff]"
-            >
-              <GitHubIcon />
-              GitHub
-            </button>
-          </div>
-        </form>
-
-        <p className="mt-5 text-center text-[14px] tracking-[-0.01em] text-[#6b728f]">
-          Already have an account?{' '}
-          <Link to="/login" className="font-semibold text-[#8B5CF6] transition hover:text-[#7c3aed]">
-            Login
-          </Link>
-        </p>
+    <main className="landing-surface min-h-[100dvh] overflow-x-hidden">
+      <div className="landing-paper-noise" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[24rem] bg-[radial-gradient(circle_at_top,rgba(53,93,200,0.055),transparent_58%)]" />
+      <div className="absolute right-5 top-5 z-20 hidden lg:block">
+        <AuthHomeButton />
       </div>
-    </AuthPageShell>
+
+      <div className="relative z-10 mx-auto grid min-h-[100dvh] w-full max-w-[88rem] items-center gap-9 px-5 py-8 sm:px-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(25rem,0.8fr)] lg:px-12 lg:py-7 xl:py-8">
+        <section className="hidden lg:block">
+          <AuthWordmark />
+          <div className="mt-5 max-w-[34rem]">
+            <h1 className="landing-display text-[clamp(2.8rem,4.7vw,4.25rem)] leading-[0.98] text-[#16202d]">
+              Create your Dhiti account.
+            </h1>
+            <p className="mt-4 max-w-[32rem] text-[1rem] leading-7 text-[#5d6b79]">
+              Bring your documents, questions, and context. Dhiti helps you find grounded answers.
+            </p>
+          </div>
+          <RegisterIllustration />
+        </section>
+
+        <section className="mx-auto w-full max-w-[28.5rem]">
+          <div className="mb-8 flex items-center justify-between lg:hidden">
+            <AuthWordmark />
+            <AuthHomeButton />
+          </div>
+
+          <div className="rounded-[1.55rem] border border-[rgba(22,32,45,0.09)] bg-[rgba(255,255,255,0.9)] px-6 py-6 shadow-[0_24px_58px_-42px_rgba(22,32,45,0.28)] sm:px-7 sm:py-7 lg:px-6 lg:py-6 xl:px-7 xl:py-7">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#6d7b89]">Dhiti workspace</p>
+              <h2 className="mt-2 text-[1.95rem] font-semibold leading-tight text-[#16202d]">Create account</h2>
+              <p className="mt-1.5 text-sm leading-6 text-[#667281]">
+                Build your personal document intelligence workspace.
+              </p>
+            </div>
+
+            <form className="mt-5 space-y-3.5 lg:mt-4 lg:space-y-3 xl:mt-5 xl:space-y-3.5" onSubmit={handleSubmit}>
+              <label className="block">
+                <span className="text-sm font-semibold text-[#263241]">Username</span>
+                <span className="relative mt-1.5 block">
+                  <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#7b8795]">
+                    <UserIcon />
+                  </span>
+                  <input
+                    required
+                    minLength={3}
+                    name="username"
+                    value={form.username}
+                    onChange={handleChange}
+                    className="h-11 w-full rounded-[13px] border border-[#d9e0e8] bg-white pl-12 pr-4 text-sm text-[#16202d] outline-none transition placeholder:text-[#99a3af] focus:border-[#355dc8] focus:ring-4 focus:ring-[rgba(53,93,200,0.12)] lg:h-10 xl:h-11"
+                    placeholder="Username"
+                  />
+                </span>
+              </label>
+
+              <label className="block">
+                <span className="text-sm font-semibold text-[#263241]">Email</span>
+                <span className="relative mt-1.5 block">
+                  <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#7b8795]">
+                    <EmailIcon />
+                  </span>
+                  <input
+                    required
+                    type="email"
+                    name="email"
+                    value={form.email}
+                    onChange={handleChange}
+                    className="h-11 w-full rounded-[13px] border border-[#d9e0e8] bg-white pl-12 pr-4 text-sm text-[#16202d] outline-none transition placeholder:text-[#99a3af] focus:border-[#355dc8] focus:ring-4 focus:ring-[rgba(53,93,200,0.12)] lg:h-10 xl:h-11"
+                    placeholder="Email address"
+                  />
+                </span>
+              </label>
+
+              <label className="block">
+                <span className="text-sm font-semibold text-[#263241]">Password</span>
+                <span className="relative mt-1.5 block">
+                  <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#7b8795]">
+                    <LockIcon />
+                  </span>
+                  <input
+                    required
+                    minLength={8}
+                    type={showPassword ? 'text' : 'password'}
+                    name="password"
+                    value={form.password}
+                    onChange={handleChange}
+                    className="h-11 w-full rounded-[13px] border border-[#d9e0e8] bg-white pl-12 pr-[5rem] text-sm text-[#16202d] outline-none transition placeholder:text-[#99a3af] focus:border-[#355dc8] focus:ring-4 focus:ring-[rgba(53,93,200,0.12)] lg:h-10 xl:h-11"
+                    placeholder="Create password"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((current) => !current)}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#355dc8] transition hover:text-[#294eaf]"
+                  >
+                    {showPassword ? 'Hide' : 'Show'}
+                  </button>
+                </span>
+              </label>
+
+              {error ? (
+                <p className="rounded-[14px] border border-[#f0c6c6] bg-[#fff8f8] px-4 py-3 text-sm leading-6 text-[#9f3939]">{error}</p>
+              ) : null}
+
+              <label className="flex items-start gap-3 rounded-[14px] py-0.5 text-sm leading-5 text-[#667281]">
+                <input
+                  type="checkbox"
+                  required
+                  className="mt-1 h-4 w-4 rounded border-[#cfd8e3] text-[#355dc8] focus:ring-[rgba(53,93,200,0.18)]"
+                />
+                <span>
+                  I agree to the{' '}
+                  <a href="#" className="font-semibold text-[#355dc8] transition hover:text-[#294eaf]">
+                    Terms
+                  </a>{' '}
+                  &amp;{' '}
+                  <a href="#" className="font-semibold text-[#355dc8] transition hover:text-[#294eaf]">
+                    Privacy Policy
+                  </a>
+                </span>
+              </label>
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="inline-flex h-11 w-full items-center justify-center rounded-full bg-[#355dc8] px-5 text-sm font-semibold text-white shadow-[0_18px_36px_-26px_rgba(53,93,200,0.86)] transition hover:-translate-y-0.5 hover:bg-[#2f54b8] disabled:cursor-not-allowed disabled:opacity-70 lg:h-10 xl:h-11"
+              >
+                {isSubmitting ? 'Creating...' : 'Create account'}
+              </button>
+
+              <div className="relative my-3 flex items-center lg:my-2.5 xl:my-3">
+                <div className="h-px flex-1 bg-[#e5eaf0]" />
+                <span className="px-3 text-xs text-[#8a95a4]">or continue with</span>
+                <div className="h-px flex-1 bg-[#e5eaf0]" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-[13px] border border-[#dfe6ee] bg-white px-4 text-sm font-semibold text-[#263241] shadow-[0_12px_22px_-18px_rgba(22,32,45,0.26)] transition hover:border-[rgba(53,93,200,0.22)] hover:bg-[#fbfcff]"
+                >
+                  <GoogleIcon />
+                  Google
+                </button>
+                <button
+                  type="button"
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-[13px] border border-[#dfe6ee] bg-white px-4 text-sm font-semibold text-[#263241] shadow-[0_12px_22px_-18px_rgba(22,32,45,0.26)] transition hover:border-[rgba(53,93,200,0.22)] hover:bg-[#fbfcff]"
+                >
+                  <GitHubIcon />
+                  GitHub
+                </button>
+              </div>
+            </form>
+
+            <p className="mt-4 text-center text-sm text-[#667281] lg:mt-3 xl:mt-4">
+              Already have an account?{' '}
+              <Link to="/login" className="font-semibold text-[#355dc8] transition hover:text-[#294eaf]">
+                Sign in
+              </Link>
+            </p>
+          </div>
+        </section>
+      </div>
+    </main>
   )
 }
-

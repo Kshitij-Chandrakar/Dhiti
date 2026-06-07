@@ -145,3 +145,32 @@ def test_missing_occupation_memory_does_not_use_assistant_identity(monkeypatch):
 
     assert response.response == "I don't currently have any stored information about your occupation."
     assert "Dhiti is an AI assistant" not in response.response
+
+
+def test_preference_self_question_uses_stored_memory(monkeypatch):
+    response = _run_chat(
+        monkeypatch,
+        "What language do I like?",
+        {"preference": [_memory("User likes Python", "preference")]},
+    )
+
+    assert response.response == "Your favorite programming language is Python. I remember you told me that."
+
+
+def test_favorite_programming_language_question_uses_stored_memory(monkeypatch):
+    response = _run_chat(
+        monkeypatch,
+        "What is my favorite programming language?",
+        {"preference": [_memory("User likes Python", "preference")]},
+    )
+
+    assert response.response == "Your favorite programming language is Python. I remember you told me that."
+
+
+def test_dhiti_capability_question_returns_product_answer(monkeypatch):
+    response = _run_chat(monkeypatch, "What does Dhiti do?", {})
+
+    assert "AI document and knowledge assistant" in response.response
+    assert "Document Mode" in response.response
+    assert "conversation history" in response.response
+    assert "memory" in response.response

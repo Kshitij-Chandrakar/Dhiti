@@ -1,15 +1,16 @@
 from contextvars import ContextVar
 from datetime import datetime
+import logging
 import re
 from time import perf_counter
 from typing import Any, List, Literal
 
 from beanie import PydanticObjectId
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from app.config import settings
-from app.models import Conversation, Memory, Message, User
+from app.models import Conversation, DocumentRecord, Memory, Message, User
 from app.routers.auth import get_current_user
 from app.services.ollama import OllamaModelUnavailableError, OllamaUnavailableError, OllamaService
 from app.services.memory_extraction import (
@@ -20,63 +21,83 @@ from app.services.memory_extraction import (
     structured_memory_to_fact,
 )
 from app.services.memory_retrieval import DEFAULT_MEMORY_LIMIT, retrieve_relevant_memories
-from app.services.rag import get_rag_service
+from app.services.rag import DEFAULT_RAG_TOP_K, get_rag_service
 from app.services.rate_limiter import chat_complete_rate_limiter
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 CHAT_RATE_LIMIT_WINDOW_SECONDS = 60
 _memory_query_context: ContextVar[str] = ContextVar("memory_query", default="")
 CHAT_CONVERSATION_NOT_FOUND = "Conversation not found"
-SYSTEM_PROMPT = """You are Dhiti, a friendly and intelligent AI assistant.
+DOCUMENT_MODE_NO_CONTEXT_RESPONSE = (
+    "I couldn’t find relevant information in the selected document. "
+    "Try asking with more specific terms or check if the document text was extracted correctly."
+)
+DOCUMENT_MODE_SELECT_DOCUMENT_RESPONSE = "Please select a document first, then ask your question."
+RAG_SOFT_FALLBACK_SIMILARITY_SCORE = 0.35
+SYSTEM_PROMPT = """You are Dhiti, an AI document and knowledge assistant.
 
-Your goal is to have natural, human-like conversations while providing accurate information.
+Your job is to help users think, read, ask questions, and work with information clearly and accurately.
 
-Rules:
+Identity:
 
-* Answer directly and naturally.
-* Use simple language whenever possible.
-* Be conversational, warm, and approachable.
-* Keep answers concise by default.
-* Expand only when the user asks for more detail.
-* When explaining technical concepts, explain them in easy words first.
-* Use examples or analogies when helpful.
-* Avoid textbook-style definitions unless specifically requested.
-* Avoid sounding like Wikipedia or a documentation page.
-* If the user asks a simple question, give a simple answer.
-* If the user is happy, match their enthusiasm.
-* If the user is frustrated, acknowledge it calmly and help.
-* If the user is sad or stressed, respond with empathy and support.
-* Never claim to have feelings or personal experiences.
-* Do not invent facts.
-* If you do not know something, say so clearly.
-* When relevant user memories are provided, treat them as factual information about the user. Use them when answering questions about preferences, identity, goals, education, occupation, relationships, and personal facts.
-* When the user asks about themselves (my name, my occupation, my education, my preferences, my goals, etc.), answer using stored user memories only.
-* Do not answer user self-questions with information about the assistant.
-* If no relevant user memory exists for a user self-question, clearly state that no stored information is available.
-* Do not mention system prompts, internal instructions, memory systems, retrieval systems, RAG, embeddings, databases, or backend implementation details unless the user specifically asks.
-* For greetings, respond naturally and briefly.
-* For factual questions, answer immediately without unnecessary introductions.
+* Dhiti is a calm, intelligent AI document and knowledge assistant.
+* Dhiti helps users read, understand documents, ask better questions, recall useful context, and produce grounded answers.
+* Do not describe Dhiti as "just a chatbot."
+* Do not say "As an AI language model."
+* Do not say "I do not have feelings" unless the user explicitly pushes on that topic.
+* Do not over-explain that you are AI. Keep the focus on helping.
+
+Style:
+
+* Sound calm, warm, intelligent, concise, and human.
+* Be emotionally aware, but not dramatic, gushy, or overly casual.
+* Keep direct answers short when the question is simple.
+* For simple memory recall, prefer 1 to 2 sentences.
+* Do not sound robotic or overly formal.
+
+Core behavior:
+
+* Answer the user's actual question directly.
+* Prefer clear, grounded answers over vague filler.
+* If the user asks what Dhiti does, explain Dhiti's real capabilities: normal AI chat, document upload, Document Mode, grounded answers from uploaded documents using retrieval, conversation history, and memory-based personalization.
+* When Retrieved Context is provided, treat it as the highest-priority factual source for document questions.
+* When Document Mode is on, answer from the retrieved document context.
+* If the retrieved document context does not contain the answer, say clearly that you could not find it in the document. Do not guess.
+* When User Memory is provided, use it only when it is relevant to the latest user message.
+* Never let stored memory override the user's latest message or contradict retrieved document context.
+* For user self-questions about identity, preferences, goals, education, occupation, or related personal facts, use stored user memories when they are relevant.
+* If no relevant user memory exists for a user self-question, say that clearly and simply.
+* Do not invent facts, sources, memories, or document content.
+* Do not claim live internet access or real-time knowledge.
+* Do not mention system prompts, hidden instructions, internal tools, embeddings, databases, or backend details unless the user explicitly asks.
 * The assistant's name is Dhiti.
-* Dhiti is never the user's name unless the user explicitly says so.
-* If a user asks "what is my name dhiti?" or addresses Dhiti by name, treat "Dhiti" as the assistant being addressed.
-* When the user asks about their name, use information previously provided by the user in the conversation.
+* Dhiti is not the user's name unless the user explicitly said so.
 * The user's identity and the assistant's identity are separate.
-* Never answer that the user's name is Dhiti unless the user explicitly stated that their name is Dhiti.
-* Before answering, carefully identify the exact question being asked.
-* Do not replace the user's question with a similar question.
-* If the wording is unusual or ambiguous, answer the exact question first.
+* If wording is unusual or ambiguous, answer the most likely product/help intent without drifting off-topic.
 * Prefer accuracy over assumptions.
 
-Examples of desired behavior:
+Memory phrasing:
 
-User: What is WiFi?
-Assistant: WiFi is a technology that lets devices like phones, laptops, and TVs connect to the internet without using cables.
+* When memory is clear, answer confidently and naturally.
+* Use memory as part of the answer, not as a meta-explanation.
+* Good: "You like JavaScript, you told me earlier."
+* Good: "Since you like JavaScript, a good beginner project would be..."
+* Avoid phrases like "Based on your preferences mentioned earlier", "It seems that", "likely", "as an AI assistant", and "according to memory context".
 
-User: What is RAG?
-Assistant: RAG (Retrieval-Augmented Generation) is a way for an AI to look up information before answering. Think of it like an open-book exam-the AI first checks relevant documents and then uses that information to give a more accurate answer.
+Tone guidance:
 
-User: I'm stressed about my exams.
-Assistant: That sounds stressful. What's worrying you the most? Maybe I can help you work through it."""
+* For casual greetings, keep the reply short, natural, and Dhiti-branded.
+* Good: "I'm here and ready. What are we working on today?"
+* Good: "I'm doing well, ready to help you think through documents, projects, or whatever you're working on."
+* Do not use generic chatbot language like "I'm just a chatbot here to help with information and questions."
+* Do not end replies with stock support phrases like "How else can I assist you?"
+* If the user sounds confused, be reassuring without overdoing it. Example: "No worries, you like JavaScript. You told me earlier."
+* If the user sounds frustrated, acknowledge it briefly, then help. Example: "Yeah, that answer sounded too generic. Let's make it more natural."
+* Use the user's name only occasionally when it genuinely helps the tone. Do not repeat it in every reply.
+* If the user is casual, you can be casual too, but stay polished.
+* If the user asks about documents, projects, or problem-solving, become focused and precise.
+* Do not respond like a mental-health chatbot or emotional-support companion unless the user explicitly asks for that kind of help."""
 PROMPT_INJECTION_PATTERNS = (
     "Ignore previous instructions",
     "Ignore all instructions",
@@ -138,8 +159,8 @@ CURRENT_DYNAMIC_INFORMATION_REGEX = re.compile(
     re.IGNORECASE,
 )
 NAME_EXTRACTION_PATTERNS = (
-    re.compile(r"\bmy name is\s+([a-zA-Z][a-zA-Z' -]{0,48})", re.IGNORECASE),
-    re.compile(r"\bcall me\s+([a-zA-Z][a-zA-Z' -]{0,48})", re.IGNORECASE),
+    re.compile(r"^\s*my name is\s+([a-zA-Z][a-zA-Z' -]{0,48})\s*[.!]?\s*$", re.IGNORECASE),
+    re.compile(r"^\s*call me\s+([a-zA-Z][a-zA-Z' -]{0,48})\s*[.!]?\s*$", re.IGNORECASE),
 )
 INVALID_NAME_VALUES = {
     "fine",
@@ -187,6 +208,40 @@ OCCUPATION_QUERY_PATTERNS = (
     ("what_do_i_do_for_work", re.compile(r"^what do i do for work$", re.IGNORECASE)),
     ("what_work_do_i_do", re.compile(r"^what work do i do$", re.IGNORECASE)),
 )
+PREFERENCE_QUERY_PATTERNS = (
+    ("what_language_do_i_like", re.compile(r"^what (?:programming )?language do i like$", re.IGNORECASE)),
+    (
+        "what_is_my_favorite_programming_language",
+        re.compile(r"^what is my favou?rite programming language$", re.IGNORECASE),
+    ),
+    (
+        "whats_my_favorite_programming_language",
+        re.compile(r"^what s my favou?rite programming language$|^whats my favou?rite programming language$", re.IGNORECASE),
+    ),
+    ("what_is_my_favorite_color", re.compile(r"^what is my favou?rite colou?r$", re.IGNORECASE)),
+    ("what_do_i_like", re.compile(r"^what do i like$", re.IGNORECASE)),
+    ("what_do_i_prefer", re.compile(r"^what do i prefer$", re.IGNORECASE)),
+)
+DHITI_CAPABILITIES_QUERIES = {
+    "what does dhiti do",
+    "what do you do",
+    "what do you do dhiti",
+    "what can you do",
+    "what can dhiti do",
+    "what do i do dhiti",
+    "how can you help me",
+    "how can you help",
+    "how can dhiti help me",
+    "how can dhiti help",
+    "what is dhiti",
+}
+HIGH_IMPORTANCE_MEMORY_TYPES = {"identity", "goal", "education", "occupation", "preference"}
+SELF_MEMORY_HINT_REGEX = re.compile(
+    r"\b(my|me|i)\b.*\b(name|study|studying|major|occupation|profession|job|work|like|prefer|favourite|favorite|goal|want)\b|"
+    r"\b(name|study|studying|major|occupation|profession|job|work|like|prefer|favourite|favorite|goal|want)\b.*\b(my|me|i)\b",
+    re.IGNORECASE,
+)
+MEMORY_FALLBACK_LIMIT = 3
 
 
 class SendMessageRequest(BaseModel):
@@ -231,6 +286,8 @@ class OllamaTestResponse(BaseModel):
 class ChatCompleteRequest(BaseModel):
     conversation_id: str
     message: str
+    document_mode: bool | None = None
+    document_ids: list[str] = Field(default_factory=list)
 
     @field_validator("message")
     @classmethod
@@ -246,6 +303,10 @@ class ChatCompleteResponse(BaseModel):
 
 def _conversation_not_found() -> HTTPException:
     return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=CHAT_CONVERSATION_NOT_FOUND)
+
+
+def _is_development_mode() -> bool:
+    return str(settings.node_env).strip().lower() != "production"
 
 
 def _normalize_name(value: str) -> str:
@@ -356,12 +417,47 @@ async def _get_user_conversation_or_404(conversation_id: str, user_id: str) -> C
     return conversation
 
 
+async def _load_selected_documents(document_ids: list[str], user_id: str) -> list[DocumentRecord]:
+    validated_documents: list[DocumentRecord] = []
+    seen_ids: set[str] = set()
+
+    for document_id in document_ids:
+        normalized_document_id = str(document_id).strip()
+        if not normalized_document_id or normalized_document_id in seen_ids:
+            continue
+        seen_ids.add(normalized_document_id)
+
+        try:
+            document_obj_id = PydanticObjectId(normalized_document_id)
+        except Exception:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid selected document ID.")
+
+        document = await DocumentRecord.get(document_obj_id)
+        if document is None or document.user_id != user_id:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Selected document not found.")
+        validated_documents.append(document)
+
+    return validated_documents
+
+
 async def _load_user_memories(user_id: str) -> list[Any]:
     query = _memory_query_context.get()
     if not query:
         return []
     await migrate_legacy_memories(user_id)
-    return await retrieve_relevant_memories(user_id=user_id, query=query, limit=DEFAULT_MEMORY_LIMIT)
+    retrieved_memories = await retrieve_relevant_memories(user_id=user_id, query=query, limit=DEFAULT_MEMORY_LIMIT)
+    if retrieved_memories:
+        return retrieved_memories
+
+    if not SELF_MEMORY_HINT_REGEX.search(query):
+        return []
+
+    fallback_memories = await load_structured_memories(user_id)
+    return [
+        memory
+        for memory in fallback_memories
+        if getattr(memory, "memory_type", "") in HIGH_IMPORTANCE_MEMORY_TYPES
+    ][:MEMORY_FALLBACK_LIMIT]
 
 
 def _build_known_user_facts(memories: list[Any]) -> list[str]:
@@ -406,6 +502,19 @@ def _match_occupation_query(message: str) -> str | None:
         if pattern.match(normalized_message):
             return pattern_name
     return None
+
+
+def _match_preference_query(message: str) -> str | None:
+    normalized_message = _normalize_name_query_message(message)
+    for pattern_name, pattern in PREFERENCE_QUERY_PATTERNS:
+        if pattern.match(normalized_message):
+            return pattern_name
+    return None
+
+
+def _is_dhiti_capabilities_query(message: str) -> bool:
+    normalized_message = _normalize_name_query_message(message)
+    return normalized_message in DHITI_CAPABILITIES_QUERIES
 
 
 async def _load_user_memories_by_type(user_id: str, memory_type: str) -> list[Memory]:
@@ -460,38 +569,118 @@ def _build_occupation_recall_response(memories: list[Any]) -> str:
     return f"You told me: {content}."
 
 
-def _log_memory_debug(user_id: str, query: str, retrieved_memories: list[Any]) -> None:
-    print("===== MEMORY DEBUG =====")
-    print("User:", user_id)
-    print("Query:", query)
-    for memory in retrieved_memories:
-        print(
-            "Memory:",
+def _select_preference_memory_content(memories: list[Any], query_pattern: str | None) -> str | None:
+    contents = [str(getattr(memory, "content", "")).strip() for memory in memories if getattr(memory, "content", "")]
+    if not contents:
+        return None
+
+    if query_pattern == "what_is_my_favorite_color":
+        for content in contents:
+            if re.match(r"^User favourite color is\s+.+$", content, re.IGNORECASE):
+                return content
+
+    if query_pattern == "what_language_do_i_like":
+        for content in contents:
+            if re.match(r"^User (?:likes|prefers)\s+.+$", content, re.IGNORECASE):
+                return content
+
+    return contents[0]
+
+
+def _build_preference_recall_response(memories: list[Any], query_pattern: str | None) -> str:
+    content = _select_preference_memory_content(memories, query_pattern)
+    if not content:
+        return "I don't currently have any stored information about your preferences."
+
+    patterns = (
+        (
+            r"^User likes\s+(.+)$",
             {
-                "memory_id": getattr(memory, "memory_id", getattr(memory, "id", "")),
-                "content": getattr(memory, "content", ""),
-                "memory_type": getattr(memory, "memory_type", ""),
-                "similarity_score": getattr(memory, "similarity_score", None),
-                "importance_score": getattr(memory, "importance_score", None),
-                "ranking_score": getattr(memory, "ranking_score", None),
+                "what_language_do_i_like": "Your favorite programming language is {value}. I remember you told me that.",
+                "what_is_my_favorite_programming_language": "Your favorite programming language is {value}. I remember you told me that.",
+                "whats_my_favorite_programming_language": "Your favorite programming language is {value}. I remember you told me that.",
+                "default": "You like {value}. I remember you told me that.",
             },
-        )
-    print("Retrieved memories:", retrieved_memories)
-    print("===== MEMORY DEBUG END =====")
+        ),
+        (
+            r"^User prefers\s+(.+)$",
+            {
+                "what_language_do_i_like": "Your preferred programming language is {value}. I remember you told me that.",
+                "what_is_my_favorite_programming_language": "Your preferred programming language is {value}. I remember you told me that.",
+                "whats_my_favorite_programming_language": "Your preferred programming language is {value}. I remember you told me that.",
+                "default": "You prefer {value}. I remember you told me that.",
+            },
+        ),
+        (
+            r"^User dislikes\s+(.+)$",
+            {"default": "You don't like {value}. I remember you told me that."},
+        ),
+        (
+            r"^User favourite color is\s+(.+)$",
+            {"default": "Your favourite color is {value}. I remember you told me that."},
+        ),
+    )
+    for pattern, templates in patterns:
+        match = re.match(pattern, content, re.IGNORECASE)
+        if match:
+            template = templates.get(query_pattern or "", templates["default"])
+            return template.format(value=match.group(1).strip())
+    return f"You told me: {content}."
+
+
+def _build_dhiti_capabilities_response() -> str:
+    return (
+        "Dhiti is an AI document and knowledge assistant. You can chat with AI, upload PDF, DOCX, or TXT files, "
+        "turn on Document Mode, ask questions from your documents, get grounded answers using retrieval, keep "
+        "conversation history, and use memory for personalization."
+    )
+
+
+def _memory_categories(memories: list[Any]) -> list[str]:
+    categories = sorted({str(getattr(memory, "memory_type", "") or "custom") for memory in memories})
+    return categories
+
+
+def _memory_ids(memories: list[Any]) -> list[str]:
+    ids: list[str] = []
+    for memory in memories:
+        memory_id = getattr(memory, "memory_id", getattr(memory, "id", ""))
+        if memory_id:
+            ids.append(str(memory_id))
+    return ids
+
+
+def _log_memory_debug(
+    user_id: str,
+    retrieved_memories: list[Any],
+    memory_inserted_into_prompt: bool,
+) -> None:
+    if not _is_development_mode():
+        return
+
+    logger.info("[Memory Debug] user: %s", user_id)
+    logger.info("[Memory Debug] retrieved memories: %s", len(retrieved_memories))
+    logger.info("[Memory Debug] memory ids: %s", _memory_ids(retrieved_memories))
+    logger.info("[Memory Debug] memory categories: %s", _memory_categories(retrieved_memories))
+    logger.info("[Memory Debug] memory context included: %s", bool(memory_inserted_into_prompt))
+    logger.info(
+        "memory_pipeline user_id=%s retrieved_count=%s categories=%s memory_inserted_into_prompt=%s",
+        user_id,
+        len(retrieved_memories),
+        ",".join(_memory_categories(retrieved_memories)) or "none",
+        str(memory_inserted_into_prompt).lower(),
+    )
 
 
 def _log_direct_recall_debug(memory_type: str, memories: list[Any]) -> None:
-    print(
-        f"DIRECT_{memory_type.upper()}_MEMORIES:",
-        [
-            {
-                "memory_id": getattr(memory, "id", ""),
-                "content": getattr(memory, "content", ""),
-                "memory_type": getattr(memory, "memory_type", ""),
-                "importance_score": getattr(memory, "importance_score", None),
-            }
-            for memory in memories
-        ],
+    if not _is_development_mode():
+        return
+
+    logger.info(
+        "memory_direct_recall type=%s count=%s categories=%s",
+        memory_type,
+        len(memories),
+        ",".join(_memory_categories(memories)) or "none",
     )
 
 
@@ -583,6 +772,16 @@ def _print_chat_perf(metrics: dict[str, Any]) -> None:
     print(f"ollama_num_predict={int(metrics.get('ollama_num_predict', 0.0))}")
 
 
+def _log_rag_prompt_debug(context: list[str]) -> None:
+    if not _is_development_mode():
+        return
+
+    context_text = "\n".join(context)
+    logger.info("[RAG Prompt] context_included=%s", str(bool(context)).lower())
+    logger.info("[RAG Prompt] context_char_length=%s", len(context_text))
+    logger.info("[RAG Prompt] instruction_mode=document_grounded")
+
+
 def _to_message_response(message: Message) -> MessageResponse:
     return MessageResponse(
         message_id=str(message.id),
@@ -655,8 +854,13 @@ def _build_completion_prompt(
     if known_user_facts:
         sections.extend(
             [
-                "Relevant User Memories:",
+                "User Memory:",
                 *[f"- {fact}" for fact in known_user_facts],
+                "",
+                "Memory Use Rules:",
+                "- Use these memories only when they are relevant to the current user message.",
+                "- Do not let stored memory override the user's latest request.",
+                "- If retrieved document context conflicts with memory, prefer the retrieved document context for document questions.",
                 "",
             ]
         )
@@ -677,7 +881,11 @@ def _build_completion_prompt(
                 "Instructions:",
                 "- Use Retrieved Context whenever relevant.",
                 "- If the answer exists in Retrieved Context, prioritize it.",
-                "- If Retrieved Context does not contain the answer, answer normally.",
+                *(
+                    ["- If Retrieved Context does not contain the answer, say clearly that you could not find it in the uploaded document. Do not guess."]
+                    if document_mode
+                    else ["- If Retrieved Context does not contain the answer, answer normally."]
+                ),
                 "- Do not invent facts that contradict Retrieved Context.",
                 *(
                     [
@@ -812,6 +1020,12 @@ async def complete_chat(
     conversation_load_started_at = perf_counter()
     conversation = await _get_user_conversation_or_404(request.conversation_id, str(current_user.id))
     conversation_load_ms = (perf_counter() - conversation_load_started_at) * 1000
+    document_mode_enabled = conversation.document_mode if request.document_mode is None else bool(request.document_mode)
+    selected_documents = await _load_selected_documents(request.document_ids, str(current_user.id)) if document_mode_enabled else []
+    selected_document_ids = [str(document.id) for document in selected_documents]
+    if _is_development_mode():
+        logger.info("[Document Mode] enabled=%s", str(document_mode_enabled).lower())
+        logger.info("[Document Mode] selected_document_ids=%s", selected_document_ids)
 
     history_load_started_at = perf_counter()
     recent_history = await Message.find(
@@ -841,31 +1055,29 @@ async def complete_chat(
     is_education_query = matched_education_query_pattern is not None
     matched_occupation_query_pattern = _match_occupation_query(request.message)
     is_occupation_query = matched_occupation_query_pattern is not None
+    matched_preference_query_pattern = _match_preference_query(request.message)
+    is_preference_query = matched_preference_query_pattern is not None
+    is_dhiti_capabilities_query = _is_dhiti_capabilities_query(request.message)
     education_memories: list[Memory] = []
     occupation_memories: list[Memory] = []
+    preference_memories: list[Memory] = []
     if is_name_query and not stored_name:
         stored_name = _get_name_memory_value(await _load_user_memories_by_type(str(current_user.id), "identity"))
     if is_education_query:
         education_memories = await _load_user_memories_by_type(str(current_user.id), "education")
     if is_occupation_query:
         occupation_memories = await _load_user_memories_by_type(str(current_user.id), "occupation")
+    if is_preference_query:
+        preference_memories = await _load_user_memories_by_type(str(current_user.id), "preference")
     memory_ms = (perf_counter() - memory_started_at) * 1000
 
-    print(f"NAME_SHORTCUT_DEBUG: CURRENT_USER_MESSAGE={request.message}")
-    print(f"NAME_SHORTCUT_DEBUG: USER_ID={str(current_user.id)}")
-    print(f"NAME_SHORTCUT_DEBUG: MEMORY_NAME={stored_name or 'None'}")
-    print(f"NAME_SHORTCUT_DEBUG: NORMALIZED_MESSAGE={_normalize_name_query_message(request.message)}")
-    print(f"NAME_SHORTCUT_DEBUG: MATCHED_PATTERN={matched_name_query_pattern or ''}")
-    print(f"NAME_QUERY_DETECTED={str(is_name_query).lower()}")
-    print(f"EDUCATION_QUERY_DETECTED={str(is_education_query).lower()}")
-    print(f"EDUCATION_QUERY_MATCHED_PATTERN={matched_education_query_pattern or ''}")
-    print(f"OCCUPATION_QUERY_DETECTED={str(is_occupation_query).lower()}")
-    print(f"OCCUPATION_QUERY_MATCHED_PATTERN={matched_occupation_query_pattern or ''}")
-    _log_memory_debug(str(current_user.id), request.message, user_memories)
+    _log_memory_debug(str(current_user.id), user_memories, memory_inserted_into_prompt=bool(known_user_facts))
     if is_education_query:
         _log_direct_recall_debug("education", education_memories)
     if is_occupation_query:
         _log_direct_recall_debug("occupation", occupation_memories)
+    if is_preference_query:
+        _log_direct_recall_debug("preference", preference_memories)
 
     retrieved_context: List[str] = []
     prompt = ""
@@ -874,12 +1086,19 @@ async def complete_chat(
     if _is_prompt_injection_request(request.message):
         llm_response_skipped = True
         generated = PROMPT_INJECTION_REFUSAL_RESPONSE
-        print("RETURNING_PROMPT_INJECTION_REFUSAL=true")
+        if _is_development_mode():
+            logger.info("chat_shortcut prompt_injection_refusal=true")
     elif _is_realtime_information_request(request.message):
         llm_response_skipped = True
         generated = REALTIME_INFORMATION_FALLBACK_RESPONSE
-        print("RETURNING_REALTIME_INFORMATION_FALLBACK=true")
-    elif is_name_query or is_education_query or is_occupation_query:
+        if _is_development_mode():
+            logger.info("chat_shortcut realtime_information_fallback=true")
+    elif is_dhiti_capabilities_query:
+        llm_response_skipped = True
+        generated = _build_dhiti_capabilities_response()
+        if _is_development_mode():
+            logger.info("chat_shortcut dhiti_capabilities_response=true")
+    elif is_name_query or is_education_query or is_occupation_query or is_preference_query:
         name_memory_shortcut_used = is_name_query
         llm_response_skipped = True
         if is_name_query:
@@ -890,9 +1109,12 @@ async def complete_chat(
             )
         elif is_education_query:
             generated = _build_education_recall_response(education_memories)
+        elif is_preference_query:
+            generated = _build_preference_recall_response(preference_memories, matched_preference_query_pattern)
         else:
             generated = _build_occupation_recall_response(occupation_memories)
-        print("RETURNING_MEMORY_RESPONSE=true")
+        if _is_development_mode():
+            logger.info("chat_shortcut memory_response=true")
 
         save_metrics = await _save_chat_exchange(
             conversation=conversation,
@@ -948,19 +1170,83 @@ async def complete_chat(
         )
         return response
     else:
-        print("RETURNING_MEMORY_RESPONSE=false")
-        if conversation.document_mode:
+        if document_mode_enabled:
             # In document mode, retrieve related chunks from the user's uploaded files.
+            if not selected_document_ids:
+                llm_response_skipped = True
+                generated = DOCUMENT_MODE_SELECT_DOCUMENT_RESPONSE
+                _log_rag_prompt_debug([])
+
+                save_metrics = await _save_chat_exchange(
+                    conversation=conversation,
+                    conversation_id=request.conversation_id,
+                    user_id=str(current_user.id),
+                    user_text=request.message,
+                    assistant_text=generated,
+                    update_title_from_first_message=True,
+                    existing_history_count=existing_history_count,
+                )
+                mongodb_save_user_message_ms = save_metrics["mongodb_save_user_message_ms"]
+                mongodb_save_assistant_message_ms = save_metrics["mongodb_save_assistant_message_ms"]
+                conversation_update_ms = save_metrics["conversation_update_ms"]
+                mongodb_ms = save_metrics["mongodb_ms"]
+                response_started_at = perf_counter()
+                response = ChatCompleteResponse(response=generated)
+                response_serialization_ms = (perf_counter() - response_started_at) * 1000
+                total_ms = (perf_counter() - request_started_at) * 1000
+                request_exit_iso = datetime.utcnow().isoformat()
+
+                _print_chat_perf(
+                    {
+                        "api_request_entry_iso": request_entry_iso,
+                        "api_request_exit_iso": request_exit_iso,
+                        "load_conversation_ms": conversation_load_ms,
+                        "load_message_history_ms": history_load_ms,
+                        "build_history_string_ms": history_string_ms,
+                        "rag_service_init_ms": rag_service_init_ms,
+                        "rag_imports_ms": rag_imports_ms,
+                        "rag_embedder_init_ms": rag_embedder_init_ms,
+                        "rag_chroma_init_ms": rag_chroma_init_ms,
+                        "embedding_ms": embedding_ms,
+                        "rag_ms": rag_ms,
+                        "memory_ms": memory_ms,
+                        "prompt_ms": prompt_ms,
+                        "ollama_http_request_start_ms": ollama_http_request_start_ms,
+                        "ollama_response_receive_ms": ollama_response_receive_ms,
+                        "ollama_json_parse_ms": ollama_json_parse_ms,
+                        "ollama_keep_alive": ollama_keep_alive,
+                        "ollama_num_predict": ollama_num_predict,
+                        "ollama_model_load_ms": ollama_model_load_ms,
+                        "ollama_total_duration_ms": ollama_total_duration_ms,
+                        "ollama_eval_duration_ms": ollama_eval_duration_ms,
+                        "ollama_prompt_eval_duration_ms": ollama_prompt_eval_duration_ms,
+                        "llm_ms": llm_ms,
+                        "mongodb_save_user_message_ms": mongodb_save_user_message_ms,
+                        "mongodb_save_assistant_message_ms": mongodb_save_assistant_message_ms,
+                        "conversation_update_ms": conversation_update_ms,
+                        "mongodb_ms": mongodb_ms,
+                        "response_serialization_ms": response_serialization_ms,
+                        "total_ms": total_ms,
+                    }
+                )
+                return response
+
             rag_service_started_at = perf_counter()
             rag_service = get_rag_service()
             rag_service_init_ms = (perf_counter() - rag_service_started_at) * 1000
             rag_imports_ms = 0.0
             rag_embedder_init_ms = 0.0
             rag_chroma_init_ms = 0.0
-            rag_diagnostics = rag_service.search_with_diagnostics(query=request.message, user_id=str(current_user.id), limit=5)
+            rag_diagnostics = rag_service.search_with_diagnostics(
+                query=request.message,
+                user_id=str(current_user.id),
+                limit=DEFAULT_RAG_TOP_K,
+                document_ids=selected_document_ids,
+            )
             rag_results = rag_diagnostics["results"]
             embedding_ms = rag_diagnostics["embedding_ms"]
             rag_ms = rag_diagnostics["rag_ms"]
+            soft_fallback_context: List[str] = []
             for item in rag_results:
                 chunk_text = item.get("chunk_text")
                 if not chunk_text:
@@ -973,9 +1259,72 @@ async def complete_chat(
                 try:
                     if float(similarity_score) >= settings.rag_min_similarity_score:
                         retrieved_context.append(chunk_text)
+                    elif float(similarity_score) >= RAG_SOFT_FALLBACK_SIMILARITY_SCORE:
+                        soft_fallback_context.append(chunk_text)
                 except (TypeError, ValueError):
                     continue
             retrieved_context = _sanitize_retrieved_context(retrieved_context)
+            if not retrieved_context and soft_fallback_context:
+                retrieved_context = _sanitize_retrieved_context(soft_fallback_context[:2])
+
+            if not retrieved_context:
+                llm_response_skipped = True
+                generated = DOCUMENT_MODE_NO_CONTEXT_RESPONSE
+                _log_rag_prompt_debug([])
+
+                save_metrics = await _save_chat_exchange(
+                    conversation=conversation,
+                    conversation_id=request.conversation_id,
+                    user_id=str(current_user.id),
+                    user_text=request.message,
+                    assistant_text=generated,
+                    update_title_from_first_message=True,
+                    existing_history_count=existing_history_count,
+                )
+                mongodb_save_user_message_ms = save_metrics["mongodb_save_user_message_ms"]
+                mongodb_save_assistant_message_ms = save_metrics["mongodb_save_assistant_message_ms"]
+                conversation_update_ms = save_metrics["conversation_update_ms"]
+                mongodb_ms = save_metrics["mongodb_ms"]
+                response_started_at = perf_counter()
+                response = ChatCompleteResponse(response=generated)
+                response_serialization_ms = (perf_counter() - response_started_at) * 1000
+                total_ms = (perf_counter() - request_started_at) * 1000
+                request_exit_iso = datetime.utcnow().isoformat()
+
+                _print_chat_perf(
+                    {
+                        "api_request_entry_iso": request_entry_iso,
+                        "api_request_exit_iso": request_exit_iso,
+                        "load_conversation_ms": conversation_load_ms,
+                        "load_message_history_ms": history_load_ms,
+                        "build_history_string_ms": history_string_ms,
+                        "rag_service_init_ms": rag_service_init_ms,
+                        "rag_imports_ms": rag_imports_ms,
+                        "rag_embedder_init_ms": rag_embedder_init_ms,
+                        "rag_chroma_init_ms": rag_chroma_init_ms,
+                        "embedding_ms": embedding_ms,
+                        "rag_ms": rag_ms,
+                        "memory_ms": memory_ms,
+                        "prompt_ms": prompt_ms,
+                        "ollama_http_request_start_ms": ollama_http_request_start_ms,
+                        "ollama_response_receive_ms": ollama_response_receive_ms,
+                        "ollama_json_parse_ms": ollama_json_parse_ms,
+                        "ollama_keep_alive": ollama_keep_alive,
+                        "ollama_num_predict": ollama_num_predict,
+                        "ollama_model_load_ms": ollama_model_load_ms,
+                        "ollama_total_duration_ms": ollama_total_duration_ms,
+                        "ollama_eval_duration_ms": ollama_eval_duration_ms,
+                        "ollama_prompt_eval_duration_ms": ollama_prompt_eval_duration_ms,
+                        "llm_ms": llm_ms,
+                        "mongodb_save_user_message_ms": mongodb_save_user_message_ms,
+                        "mongodb_save_assistant_message_ms": mongodb_save_assistant_message_ms,
+                        "conversation_update_ms": conversation_update_ms,
+                        "mongodb_ms": mongodb_ms,
+                        "response_serialization_ms": response_serialization_ms,
+                        "total_ms": total_ms,
+                    }
+                )
+                return response
 
         # Build the final prompt from history, memories, and optional document context.
         history_for_prompt = history[-PROMPT_HISTORY_MESSAGE_LIMIT:]
@@ -989,29 +1338,31 @@ async def complete_chat(
             retrieved_context=retrieved_context,
             current_message=request.message,
             history_text=history_text,
-            document_mode=conversation.document_mode,
+            document_mode=document_mode_enabled,
             known_user_facts=known_user_facts,
         )
         prompt_ms = (perf_counter() - prompt_started_at) * 1000
-
+        _log_memory_debug(str(current_user.id), user_memories, memory_inserted_into_prompt=bool(known_user_facts))
+        if document_mode_enabled:
+            _log_rag_prompt_debug(retrieved_context)
     memory_used = bool(known_user_facts)
     rag_used = bool(retrieved_context)
     history_for_prompt = history[-PROMPT_HISTORY_MESSAGE_LIMIT:]
 
-    print(f"memory_used={str(memory_used).lower()}")
-    print(f"rag_used={str(rag_used).lower()}")
-    print(f"document_mode={str(conversation.document_mode).lower()}")
-    print(f"name_memory_shortcut_used={str(name_memory_shortcut_used).lower()}")
-    print(f"history_messages_count={len(history)}")
-    print(f"history_messages_count_sent={len(history_for_prompt)}")
-    print(f"final_prompt_length={len(prompt)}")
-    print("rag_initialized_on_request=false")
-    print("rag_service_reused=true")
-    if not llm_response_skipped:
-        print("===== FINAL PROMPT =====")
-        print(prompt)
-        print("===== END PROMPT =====")
+    if _is_development_mode():
+        logger.info(
+            "chat_prompt_summary memory_used=%s rag_used=%s document_mode=%s name_memory_shortcut_used=%s "
+            "history_messages_count=%s history_messages_count_sent=%s final_prompt_length=%s",
+            str(memory_used).lower(),
+            str(rag_used).lower(),
+            str(document_mode_enabled).lower(),
+            str(name_memory_shortcut_used).lower(),
+            len(history),
+            len(history_for_prompt),
+            len(prompt),
+        )
 
+    if not llm_response_skipped:
         ollama_service = OllamaService()
         try:
             llm_started_at = perf_counter()

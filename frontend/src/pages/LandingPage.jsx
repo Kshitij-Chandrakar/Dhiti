@@ -1,497 +1,375 @@
-import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion'
 import { Link } from 'react-router-dom'
 
-import trustedPersonOne from '../assets/landing/05-12-21-happy-people.jpg'
-import trustedPersonTwo from '../assets/landing/charlotte-triggs-headshot-7ef4504afc244ec99096e5fc0c1a3b63.jpg'
-import dhitiAvatar from '../assets/landing/dhiti-avatar.png'
-import trustedPersonThree from '../assets/landing/mk21-0009_staffportraits_people_lisa-vu_1082.jpg'
-import { BrandMark } from '../components/branding/BrandMark'
+import { CTAButton } from '../components/landing/CTAButton'
+import { FigmaHero } from '../components/landing/FigmaHero'
+import { SectionReveal } from '../components/landing/SectionReveal'
 
-const navItems = ['Features', 'How It Works', 'Documentation']
-
-const trustedAvatars = [
-  { src: trustedPersonOne, position: '44% 28%' },
-  { src: trustedPersonTwo, position: '50% 18%' },
-  { src: trustedPersonThree, position: '50% 24%' },
+const navigationItems = [
+  { label: 'Why Dhiti', href: '#why-dhiti' },
+  { label: 'How It Works', href: '#how-it-works' },
+  { label: 'Trust', href: '#trust-layer' },
 ]
 
-const features = [
+const proofBlocks = [
   {
-    title: 'Document Intelligence',
-    description: 'Upload PDFs and ask questions in natural language.',
-    icon: 'document',
+    eyebrow: 'Grounded answers',
+    title: 'Read from the source before responding.',
+    description:
+      'Dhiti is built for document questions that need evidence, not confident guesses. The answer flow starts with retrieval, then selects the supporting passages before it writes back.',
+    points: ['Document Mode for grounded responses', 'Evidence attached to the answer', 'A calm UI that keeps the source visible'],
+    span: 'lg:col-span-7',
   },
   {
-    title: 'AI Memory',
-    description: 'Dhiti remembers important information across conversations.',
-    icon: 'memory',
+    eyebrow: 'Working memory',
+    title: 'Keep useful context without starting over.',
+    description:
+      'Important details can remain available across sessions, so follow-up work feels continuous instead of repetitive.',
+    points: ['Persistent memory for known facts', 'Follow-up questions stay connected'],
+    span: 'lg:col-span-5',
   },
   {
-    title: 'Conversation History',
-    description: 'Access and continue previous conversations anytime.',
-    icon: 'history',
+    eyebrow: 'Conversation continuity',
+    title: 'Return to earlier threads when the work resumes.',
+    description:
+      'Dhiti keeps conversation history readable and recoverable, which matters when a document review stretches across classes, projects, or teams.',
+    points: ['Saved threads', 'Clear source trail', 'Built for long documents'],
+    span: 'lg:col-span-4',
   },
   {
-    title: 'Document Mode',
-    description: 'Switch between general AI chat and document-focused answers.',
-    icon: 'toggle',
+    eyebrow: 'Document-first fit',
+    title: 'Useful for notes, reports, papers, assignments, and policy docs.',
+    description:
+      'Students, researchers, teachers, and professionals all need the same thing here: a reliable answer path that starts from the source material.',
+    points: ['PDF, DOCX, and TXT support', 'Reading-first layout', 'Premium light mode'],
+    span: 'lg:col-span-8',
   },
 ]
 
-const steps = [
-  ['Step 1: Upload Document', 'Upload PDFs or documents to Dhiti securely.'],
-  ['Step 2: Ask Questions', 'Ask anything in natural language about your documents.'],
-  ['Step 3: Get Accurate Answers', 'Dhiti retrieves context and generates grounded answers.'],
-  ['Step 4: Continue The Conversation', 'Keep chatting with memory and conversation history.'],
+const flowSections = [
+  {
+    label: '01',
+    title: 'Upload the material once.',
+    description: 'Bring in a source document, then work from it naturally instead of searching across tabs and folders.',
+  },
+  {
+    label: '02',
+    title: 'Select the passages that matter.',
+    description: 'Dhiti pulls back the relevant lines, so the reasoning stays legible before the answer is written.',
+  },
+  {
+    label: '03',
+    title: 'Answer with visible evidence.',
+    description: 'The final response stays connected to the supporting material, which makes it easier to trust and easier to reuse.',
+  },
 ]
 
-function Icon({ kind, className = 'h-6 w-6' }) {
-  if (kind === 'document') {
-    return (
-      <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
-        <path strokeLinecap="round" strokeLinejoin="round" d="M14 3v5h5M9 13h6M9 17h4" />
-      </svg>
-    )
-  }
+const audienceBlocks = [
+  {
+    title: 'Students',
+    description: 'Turn readings, lecture notes, and assignments into answers you can actually study from.',
+  },
+  {
+    title: 'Researchers',
+    description: 'Move from long papers and reports to precise, evidence-backed follow-up questions.',
+  },
+  {
+    title: 'Professionals',
+    description: 'Work through agreements, SOPs, project docs, and internal knowledge without losing the source trail.',
+  },
+]
 
-  if (kind === 'memory') {
-    return (
-      <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M12 3a4 4 0 0 0-4 4v.3A4.5 4.5 0 0 0 5 15.6 4 4 0 0 0 12 18a4 4 0 0 0 7-2.4 4.5 4.5 0 0 0-3-8.3V7a4 4 0 0 0-4-4Z" />
-        <path strokeLinecap="round" strokeLinejoin="round" d="M12 7v11M8 9.5H6.5M17.5 9.5H16M8.5 15.5H7M17 15.5h-1.5" />
-      </svg>
-    )
-  }
-
-  if (kind === 'history') {
-    return (
-      <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M4 12a8 8 0 1 0 2.3-5.7L4 8.6" />
-        <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v4.6h4.6M12 8v4l3 2" />
-      </svg>
-    )
-  }
-
-  if (kind === 'toggle') {
-    return (
-      <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8">
-        <rect x="3" y="7" width="18" height="10" rx="5" />
-        <circle cx="15.5" cy="12" r="3" fill="currentColor" stroke="none" />
-      </svg>
-    )
-  }
-
-  if (kind === 'upload') {
-    return (
-      <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M12 15V4m0 0L8 8m4-4 4 4M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" />
-      </svg>
-    )
-  }
-
-  if (kind === 'chat') {
-    return (
-      <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6A2.5 2.5 0 0 1 16.5 15H11l-4 4v-4A2.5 2.5 0 0 1 5 12.5v-6Z" />
-      </svg>
-    )
-  }
-
+function LandingWordmark() {
   return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path strokeLinecap="round" strokeLinejoin="round" d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" />
-    </svg>
+    <Link to="/" className="inline-flex items-center gap-3 rounded-full px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#355dc8]">
+      <span className="landing-display text-[1.8rem] leading-none tracking-[-0.04em] text-[#16202d] sm:text-[1.9rem]">Dhiti</span>
+      <span className="h-px w-6 bg-[rgba(53,93,200,0.7)] sm:w-10" aria-hidden="true" />
+    </Link>
   )
 }
 
-function ArrowIcon({ className = 'h-4 w-4' }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14m-6-6 6 6-6 6" />
-    </svg>
-  )
+function MiniRule() {
+  return <div className="landing-rule w-16" aria-hidden="true" />
 }
 
-function PlayIcon() {
+function Header() {
   return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
-      <path d="M8 5.8v12.4c0 .7.8 1.1 1.4.7l9.2-6.2c.5-.3.5-1.1 0-1.4L9.4 5.1C8.8 4.7 8 5.1 8 5.8Z" />
-    </svg>
-  )
-}
-
-function SectionReveal({ children, className = '', delay = 0 }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 30 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.18 }}
-      transition={{ duration: 0.6, delay, ease: 'easeOut' }}
-      className={className}
-    >
-      {children}
-    </motion.div>
-  )
-}
-
-function HeroMockup({ mockupX, mockupY }) {
-  return (
-    <motion.div style={{ x: mockupX, y: mockupY }} className="relative h-[590px] w-full min-w-[900px] max-w-[900px] max-lg:min-w-0">
-      <div className="absolute right-[-120px] top-[50px] z-10 h-[500px] w-[500px] rounded-full bg-[#B794F4]/20 blur-[140px]" />
-      <div className="pointer-events-none absolute left-[72px] top-[150px] z-[1] h-[260px] w-[510px] rounded-full border border-[#E6DAFF]/60 opacity-60" />
-      <div className="pointer-events-none absolute left-[170px] top-[82px] z-[1] h-[360px] w-[690px] rounded-full border border-[#EEE7FF]/70 opacity-70" />
-
-      <div className="absolute left-0 top-[36px] z-20 h-[520px] w-[720px] max-w-[720px] overflow-hidden rounded-[32px] border border-black/5 bg-white shadow-[0_20px_80px_rgba(0,0,0,0.08)] max-lg:w-full">
-        <div className="grid h-full grid-cols-[180px_1fr]">
-          <aside className="border-r border-[#EAEAF3] bg-[#FBFBFE] p-5">
-            <button className="mb-8 inline-flex h-9 items-center gap-2 rounded-lg border border-[#EAEAF3] bg-white px-3 text-[11px] font-semibold text-[#0F172A] shadow-[0_10px_24px_-20px_rgba(0,0,0,0.16)]">
-              <span className="text-[#7C5CFF]">+</span>
-              New Chat
-            </button>
-            <p className="mb-4 text-[10px] font-semibold uppercase text-[#94A3B8]">Today</p>
-            {['Machine Learning Guide', 'Research Paper Analysis', 'Data Structures Notes', 'Project Documentation', 'Statistics Handbook'].map((item, index) => (
-              <div
-                key={item}
-                className={`mb-3 rounded-xl px-3 py-2.5 ${index === 0 ? 'bg-[#F4F0FF] text-[#7C5CFF]' : 'text-[#64748B]'}`}
-              >
-                <p className="truncate text-xs font-semibold">{item}</p>
-                <p className="mt-1 text-[10px] text-[#94A3B8]">{index === 0 ? '2 min ago' : `${index + 1} days ago`}</p>
-              </div>
-            ))}
-            <p className="mt-7 text-xs font-semibold text-[#64748B]">View all history <span className="text-[#7C5CFF]">-&gt;</span></p>
-          </aside>
-
-          <div className="relative p-5">
-            <div className="mb-6 flex items-center justify-between gap-3">
-              <button className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#EAEAF3] bg-white px-3 text-[11px] font-semibold text-[#334155] shadow-[0_10px_24px_-20px_rgba(0,0,0,0.14)]">
-                <Icon kind="upload" className="h-4 w-4 text-[#7C5CFF]" />
-                Upload Document
-              </button>
-              <div className="inline-flex items-center gap-2 whitespace-nowrap text-xs font-semibold text-[#0F172A]">
-                <span className="relative h-5 w-9 rounded-full bg-[#7C5CFF]">
-                  <span className="absolute right-0.5 top-0.5 h-4 w-4 rounded-full bg-white" />
-                </span>
-                Document Mode
-              </div>
-            </div>
-
-            <div className="relative z-[10] mb-7 mr-[86px] flex items-center gap-3 rounded-xl border border-[#EAEAF3] bg-white p-3 shadow-[0_10px_30px_rgba(0,0,0,0.04)]">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[#EF4444] text-xs font-bold text-white">PDF</span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold text-[#0F172A]">Machine Learning Guide.pdf</p>
-                <p className="mt-1 text-xs text-[#64748B]">12.4 MB - 45 pages</p>
-              </div>
-              <span className="text-[#64748B]">x</span>
-            </div>
-
-            <div className="absolute right-[120px] top-[210px] z-[10] w-[230px] rounded-2xl rounded-br-md bg-[#F4F0FF] px-4 py-3 text-sm font-semibold text-[#0F172A] shadow-[0_10px_30px_rgba(0,0,0,0.04)]">
-              Summarize this PDF
-              <p className="mt-1 text-right text-[10px] font-medium text-[#64748B]">10:32 AM</p>
-            </div>
-
-          </div>
+    <header className="sticky top-0 z-30 border-b border-[rgba(22,32,45,0.06)] bg-[rgba(246,245,241,0.84)] backdrop-blur-xl">
+      <div className="mx-auto flex max-w-[90rem] items-center justify-between gap-4 px-5 py-3 sm:px-8 lg:px-10">
+        <div className="shrink-0">
+          <LandingWordmark />
+        </div>
+        <nav className="hidden items-center gap-7 text-[15px] text-[#596777] lg:flex">
+          {navigationItems.map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              className="relative py-1.5 transition duration-300 ease-out hover:text-[#16202d] after:absolute after:bottom-0 after:left-0 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-[#355dc8] after:transition after:duration-300 after:ease-out hover:after:scale-x-100"
+            >
+              {item.label}
+            </a>
+          ))}
+        </nav>
+        <div className="flex items-center gap-2 sm:gap-3">
+          <Link
+            to="/login"
+            className="hidden rounded-full border border-[rgba(22,32,45,0.1)] bg-white/72 px-4 py-2 text-sm font-medium text-[#233040] transition duration-300 ease-out hover:-translate-y-0.5 hover:border-[rgba(53,93,200,0.18)] hover:text-[#355dc8] sm:inline-flex"
+          >
+            Sign in
+          </Link>
+          <Link
+            to="/register"
+            className="inline-flex min-h-10 items-center justify-center rounded-full bg-[#355dc8] px-4 py-2 text-[13px] font-semibold text-white shadow-[0_16px_34px_-24px_rgba(53,93,200,0.82)] transition duration-300 ease-out hover:-translate-y-0.5 hover:bg-[#2f54b8] sm:min-h-11 sm:px-5 sm:text-sm"
+          >
+            <span className="sm:hidden">Create</span>
+            <span className="hidden sm:inline">Create account</span>
+          </Link>
         </div>
       </div>
-
-      <div className="pointer-events-none absolute bottom-[-8px] right-[-130px] z-30 hidden md:block">
-        <img
-          src={dhitiAvatar}
-          alt="Dhiti AI assistant"
-          className="h-[580px] w-auto -translate-x-10 object-contain"
-          style={{
-            WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 85%, rgba(0,0,0,.7) 95%, transparent 100%)',
-            maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 85%, rgba(0,0,0,.7) 95%, transparent 100%)',
-          }}
-        />
-      </div>
-
-      <div className="pointer-events-none absolute left-[204px] top-[330px] z-40 flex max-w-[326px] items-start gap-3">
-        <img src={dhitiAvatar} alt="" className="h-8 w-8 rounded-full object-cover object-top" />
-        <div className="w-[326px] rounded-[20px] rounded-bl-md border border-[#EAEAF3] bg-white px-3.5 py-2 text-[10.5px] leading-[17px] text-[#334155] shadow-[0_10px_30px_rgba(0,0,0,0.06)]">
-          This document discusses machine learning techniques including supervised, unsupervised, and reinforcement learning...
-          <div className="mt-3 text-[10px] text-[#94A3B8]">10:33 AM</div>
-          <div className="mt-3 flex gap-4 text-[#64748B]">
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M7 11v9H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3Zm0 0 4.6-7.2A2 2 0 0 1 15.2 5v4h3.4a2 2 0 0 1 2 2.3l-1.1 7a2 2 0 0 1-2 1.7H7" />
-            </svg>
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M17 13V4h3a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-3Zm0 0-4.6 7.2A2 2 0 0 1 8.8 19v-4H5.4a2 2 0 0 1-2-2.3l1.1-7a2 2 0 0 1 2-1.7H17" />
-            </svg>
-          </div>
-        </div>
-      </div>
-
-      <div className="pointer-events-none absolute left-[210px] top-[464px] z-40 h-14 w-[470px] rounded-[18px] border border-[#EAEAF3] bg-white px-5 py-4 text-xs text-[#94A3B8] shadow-[0_10px_30px_rgba(0,0,0,0.04)]">
-        Ask anything about your document...
-        <span className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-lg bg-[#7C5CFF] text-white">-&gt;</span>
-      </div>
-
-      <p className="pointer-events-none absolute left-[210px] top-[536px] z-40 w-[470px] text-center text-[10px] text-[#A8B0C0]">
-        Dhiti uses RAG to provide accurate, context-aware answers.
-      </p>
-    </motion.div>
+    </header>
   )
 }
 
 function HeroSection() {
-  const mouseX = useMotionValue(0)
-  const mouseY = useMotionValue(0)
-  const smoothX = useSpring(mouseX, { stiffness: 80, damping: 24 })
-  const smoothY = useSpring(mouseY, { stiffness: 80, damping: 24 })
-  const mockupX = useTransform(smoothX, [-0.5, 0.5], [-4, 4])
-  const mockupY = useTransform(smoothY, [-0.5, 0.5], [-3, 3])
+  return <FigmaHero />
+}
 
-  const handleMouseMove = (event) => {
-    const rect = event.currentTarget.getBoundingClientRect()
-    mouseX.set((event.clientX - rect.left) / rect.width - 0.5)
-    mouseY.set((event.clientY - rect.top) / rect.height - 0.5)
-  }
-
+function ProofSection() {
   return (
-    <section onMouseMove={handleMouseMove} className="relative min-h-[620px] overflow-hidden px-5 pb-0 pt-6 sm:px-8 lg:px-10">
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute inset-0 bg-[#FCFBFF]" />
-        <div className="absolute right-[15%] top-[5%] h-[500px] w-[500px] rounded-full bg-[#A78BFA]/15 blur-[140px]" />
-        <div className="absolute left-[10%] top-[30%] h-[350px] w-[350px] rounded-full bg-[#C4B5FD]/10 blur-[120px]" />
-        <div className="absolute right-[30%] bottom-[10%] h-[250px] w-[250px] rounded-full bg-[#DDD6FE]/20 blur-[100px]" />
-        <span className="absolute left-[36%] top-[63%] hidden h-3 w-3 rounded-full bg-[#C7AAFF]/10 lg:block" />
-        <span className="absolute right-[2.5%] top-[33%] hidden h-2.5 w-2.5 rounded-full bg-[#D5C7FF]/10 lg:block" />
-        <span className="absolute right-[7%] top-[21%] hidden h-1.5 w-1.5 rounded-full bg-[#7C5CFF]/10 lg:block" />
-      </div>
-
-      <div className="relative mx-auto grid min-h-[560px] max-w-[1400px] items-center gap-10 lg:grid-cols-[530px_minmax(0,1fr)]">
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, ease: 'easeOut' }}
-          className="-mt-6 max-w-[570px] lg:-ml-8"
-        >
-          <h1 className="max-w-[570px] font-['Inter'] text-[3.05rem] font-extrabold leading-[0.94] tracking-[-0.04em] text-[#0F172A] sm:text-[3.35rem] xl:text-[3.65rem]">
-            <span className="block whitespace-nowrap">Your Intelligent</span>
-            <span className="block whitespace-nowrap">Document Assistant</span>
-          </h1>
-          <p className="mt-8 max-w-[420px] text-[18px] leading-[42px] text-[#64748B]">
-            Upload documents, ask questions naturally, retrieve accurate information, and maintain contextual conversations with AI-powered memory.
+    <section id="why-dhiti" className="px-5 py-16 sm:px-8 lg:px-10 lg:py-24">
+      <div className="mx-auto max-w-[90rem]">
+        <SectionReveal className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.34em] text-[#6d7b89]">Why Dhiti</p>
+            <h2
+              className="landing-display mt-3 max-w-[11ch] text-[clamp(2.4rem,4.8vw,4.3rem)] leading-[0.96] tracking-[-0.04em] text-[#16202d]"
+              style={{ textWrap: 'balance' }}
+            >
+              Built for real document work.
+            </h2>
+          </div>
+          <p className="max-w-[35ch] text-base leading-7 text-[#5d6b79]">
+            The page should feel calm and precise because the product itself is about reading, selecting, and answering
+            with care.
           </p>
-          <div className="mt-10 flex flex-wrap gap-5">
-            <Link
-              to="/register"
-              className="inline-flex h-14 items-center gap-4 rounded-xl bg-[#7C5CFF] px-7 text-base font-bold text-white shadow-[0_18px_34px_-18px_rgba(124,92,255,0.9)] transition hover:-translate-y-0.5 hover:bg-[#6F4EF3]"
-            >
-              Get Started
-              <ArrowIcon />
-            </Link>
-            <Link
-              to="/login"
-              className="inline-flex h-14 items-center gap-4 rounded-xl border border-[#DADAE8] bg-white/80 px-7 text-base font-bold text-[#5B3FDB] transition hover:-translate-y-0.5 hover:border-[#C9BDFE] hover:bg-white"
-            >
-              <PlayIcon />
-              View Demo
-            </Link>
-          </div>
-          <div className="mt-8 flex items-center gap-5">
-            <div className="flex -space-x-3">
-              {trustedAvatars.map((avatar, index) => (
-                <img
-                  key={index}
-                  src={avatar.src}
-                  alt=""
-                  className="h-11 w-11 rounded-full border-2 border-white object-cover shadow-sm"
-                  style={{ objectPosition: avatar.position }}
-                />
-              ))}
-              <span className="grid h-11 w-11 place-items-center rounded-full border-2 border-white bg-[#7C5CFF] text-sm font-bold text-white shadow-sm">+2.5k</span>
-            </div>
-            <p className="max-w-[245px] text-sm leading-6 text-[#64748B]">Trusted by researchers, students and professionals</p>
-          </div>
-        </motion.div>
+        </SectionReveal>
 
-        <motion.div className="lg:-ml-2 xl:-ml-4" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.12, ease: 'easeOut' }}>
-          <HeroMockup mockupX={mockupX} mockupY={mockupY} />
-        </motion.div>
-      </div>
-    </section>
-  )
-}
-
-function FeatureCards() {
-  return (
-    <section id="features" className="px-5 py-10 sm:px-8 lg:px-10">
-      <div className="mx-auto grid max-w-[1360px] gap-6 md:grid-cols-2 xl:grid-cols-4">
-        {features.map((feature, index) => (
-          <SectionReveal key={feature.title} delay={index * 0.06}>
-            <motion.article
-              whileHover={{ y: -8 }}
-              transition={{ duration: 0.2 }}
-              className="h-full rounded-[22px] border border-[#EAEAF3] bg-white p-7 shadow-[0_16px_50px_-42px_rgba(15,23,42,0.35)] transition hover:border-[#CFC6FF] hover:shadow-[0_24px_62px_-42px_rgba(124,92,255,0.32)]"
-            >
-              <div className="mb-7 grid h-16 w-16 place-items-center rounded-2xl bg-[#F4F0FF] text-[#7C5CFF]">
-                <Icon kind={feature.icon} />
-              </div>
-              <h3 className="text-xl font-bold text-[#0F172A]">{feature.title}</h3>
-              <p className="mt-4 text-base leading-7 text-[#64748B]">{feature.description}</p>
-            </motion.article>
-          </SectionReveal>
-        ))}
-      </div>
-    </section>
-  )
-}
-
-function HowItWorks() {
-  return (
-    <section id="how-it-works" className="px-5 py-12 sm:px-8 lg:px-10">
-      <SectionReveal className="mx-auto max-w-[1360px] text-center">
-        <h2 className="text-4xl font-bold text-[#0F172A] sm:text-[42px]">How It Works</h2>
-      </SectionReveal>
-      <div className="mx-auto mt-12 grid max-w-[1180px] gap-8 md:grid-cols-4">
-        {steps.map(([title, description], index) => (
-          <SectionReveal key={title} delay={index * 0.08} className="relative text-center">
-            {index < steps.length - 1 ? (
-              <div className="absolute left-[58%] top-8 hidden h-px w-[84%] bg-gradient-to-r from-[#CFC6FF] to-[#CFC6FF]/40 md:block" />
-            ) : null}
-            <div className="relative mx-auto grid h-16 w-16 place-items-center rounded-full border border-[#EAEAF3] bg-[#F8F6FF] text-[#7C5CFF] shadow-sm">
-              <Icon kind={index === 0 ? 'upload' : index === 1 ? 'chat' : index === 2 ? 'spark' : 'history'} className="h-6 w-6" />
-            </div>
-            <h3 className="mt-6 text-sm font-bold text-[#0F172A]">{title}</h3>
-            <p className="mx-auto mt-3 max-w-[210px] text-sm leading-6 text-[#64748B]">{description}</p>
-          </SectionReveal>
-        ))}
-      </div>
-    </section>
-  )
-}
-
-function DemoSection() {
-  const demoRows = [
-    ['user', 'What is RAG?', '10:40 AM'],
-    ['assistant', 'RAG stands for Retrieval-Augmented Generation. It combines information retrieval from external sources with large language models to generate accurate, context-aware responses.', '10:41 AM'],
-    ['user', 'Summarize chapter 3.', '10:45 AM'],
-    ['assistant', 'Chapter 3 focuses on neural networks. It covers artificial neurons, activation functions, forward propagation, and the basics of training using backpropagation.', '10:46 AM'],
-  ]
-
-  return (
-    <section id="demo" className="px-5 py-12 sm:px-8 lg:px-10">
-      <SectionReveal className="mx-auto max-w-[1360px] text-center">
-        <h2 className="text-4xl font-bold text-[#0F172A] sm:text-[42px]">Try Dhiti in Action</h2>
-      </SectionReveal>
-      <SectionReveal className="mx-auto mt-8 max-w-[1360px] overflow-hidden rounded-[24px] border border-[#EAEAF3] bg-white shadow-[0_24px_80px_-56px_rgba(15,23,42,0.38)]">
-        <div className="grid min-h-[320px] md:grid-cols-[285px_1fr]">
-          <aside className="border-b border-[#EAEAF3] bg-[#FBFBFE] p-5 md:border-b-0 md:border-r">
-            <div className="mb-5 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#0F172A]">Conversations</h3>
-              <span className="text-[#64748B]">⌕</span>
-            </div>
-            {['RAG Explanation', 'Chapter 3 Summary', 'Key Takeaways', 'Model Comparison'].map((item, index) => (
-              <div key={item} className={`mb-2 rounded-lg px-3 py-2 ${index === 0 ? 'bg-[#F4F0FF] text-[#7C5CFF]' : 'text-[#64748B]'}`}>
-                <p className="text-sm font-semibold">{item}</p>
-                <p className="mt-1 text-[10px] text-[#94A3B8]">{index === 0 ? '10:40 AM' : index === 1 ? '10:45 AM' : index === 2 ? 'Yesterday' : '2 days ago'}</p>
-              </div>
-            ))}
-            <p className="mt-9 text-sm font-semibold text-[#64748B]">View all history <span className="text-[#7C5CFF]">→</span></p>
-          </aside>
-          <div className="relative p-6">
-            <div className="space-y-4 pb-20">
-              {demoRows.map(([role, message, time], index) => (
-                <motion.div
-                  key={`${role}-${index}`}
-                  initial={{ opacity: 0, y: 18 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: false, amount: 0.5 }}
-                  transition={{ duration: 0.45, delay: index * 0.18 }}
-                  className={`flex ${role === 'user' ? 'justify-end' : 'justify-start'} gap-3`}
-                >
-                  {role === 'assistant' ? <img src={dhitiAvatar} alt="" className="mt-1 h-9 w-9 rounded-full object-cover object-top" /> : null}
-                  <div className={`max-w-[720px] rounded-2xl px-4 py-3 text-sm leading-6 ${role === 'user' ? 'bg-[#F4F0FF] text-[#0F172A]' : 'border border-[#EAEAF3] bg-white text-[#334155] shadow-sm'}`}>
-                    {message}
-                    <p className="mt-1 text-right text-[10px] text-[#94A3B8]">{time}</p>
-                  </div>
-                </motion.div>
-              ))}
-            </div>
-            <div className="absolute bottom-5 left-6 right-6 rounded-xl border border-[#EAEAF3] bg-white px-4 py-3 text-sm text-[#94A3B8] shadow-sm">
-              Ask anything about your documents...
-              <span className="absolute right-3 top-2.5 grid h-8 w-8 place-items-center rounded-lg bg-[#7C5CFF] text-white">↗</span>
-            </div>
-            <p className="absolute bottom-1 left-0 right-0 text-center text-xs text-[#B0B6C3]">Dhiti uses your uploaded documents and memory to answer accurately.</p>
-          </div>
+        <div className="mt-10 grid gap-4 lg:grid-cols-12">
+          {proofBlocks.map((block, index) => (
+            <SectionReveal key={block.title} delay={0.04 * index} className={`${block.span}`}>
+              <article className="landing-card h-full rounded-[30px] px-6 py-6 transition duration-300 ease-out hover:-translate-y-1 hover:border-[rgba(53,93,200,0.18)] hover:shadow-[0_22px_44px_-32px_rgba(22,32,45,0.32)] lg:px-7 lg:py-7">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#6d7b89]">{block.eyebrow}</p>
+                <h3 className="landing-display mt-4 max-w-[16ch] text-[2rem] leading-[0.98] tracking-[-0.035em] text-[#16202d]">
+                  {block.title}
+                </h3>
+                <p className="mt-4 max-w-[42ch] text-sm leading-7 text-[#5e6c7a]">{block.description}</p>
+                <div className="mt-6 flex flex-wrap gap-2.5">
+                  {block.points.map((point) => (
+                    <span
+                      key={point}
+                      className="rounded-full border border-[rgba(22,32,45,0.08)] bg-[rgba(255,255,255,0.74)] px-3 py-2 text-[11px] font-medium text-[#41505f] transition duration-300 ease-out hover:border-[rgba(53,93,200,0.18)] hover:text-[#355dc8]"
+                    >
+                      {point}
+                    </span>
+                  ))}
+                </div>
+              </article>
+            </SectionReveal>
+          ))}
         </div>
-      </SectionReveal>
+      </div>
     </section>
   )
 }
 
-function CtaSection() {
+function FlowSection() {
   return (
-    <section className="px-5 py-10 sm:px-8 lg:px-10">
-      <SectionReveal className="mx-auto max-w-[1360px] overflow-hidden rounded-[24px] border border-[#EAEAF3] bg-[#F8F6FF] p-8 shadow-[0_24px_80px_-58px_rgba(124,92,255,0.38)]">
-        <motion.div
-          animate={{ opacity: [0.45, 0.85, 0.45] }}
-          transition={{ duration: 18, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute h-32 w-32 rounded-full bg-[#7C5CFF]/10 blur-3xl"
-        />
-        <div className="relative flex flex-col gap-8 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-8">
-            <div className="grid h-24 w-24 shrink-0 place-items-center rounded-2xl bg-white text-[#7C5CFF] shadow-sm">
-              <Icon kind="spark" className="h-10 w-10" />
-            </div>
+    <section id="how-it-works" className="px-5 py-16 sm:px-8 lg:px-10 lg:py-24">
+      <div className="mx-auto grid max-w-[90rem] gap-12 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,1fr)]">
+        <SectionReveal className="lg:sticky lg:top-28 lg:self-start">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.34em] text-[#6d7b89]">How it works</p>
+          <h2
+            className="landing-display mt-3 max-w-[10ch] text-[clamp(2.2rem,4.6vw,4rem)] leading-[0.98] tracking-[-0.04em] text-[#16202d]"
+            style={{ textWrap: 'balance' }}
+          >
+            Retrieve. Select. Answer.
+          </h2>
+          <p className="mt-5 max-w-[34ch] text-base leading-8 text-[#5c6b79]">
+            The product story should not depend on a fake dashboard. The flow itself is the visual system.
+          </p>
+          <div className="mt-8 space-y-6">
+            <MiniRule />
+            <p className="max-w-[32ch] text-sm leading-7 text-[#6a7784]">
+              Dhiti is strongest when the material is already in front of you and the next step is understanding it
+              faster, with evidence close enough to verify.
+            </p>
+          </div>
+        </SectionReveal>
+
+        <div className="space-y-4">
+          {flowSections.map((section, index) => (
+            <SectionReveal key={section.label} delay={0.06 * index}>
+              <article className="landing-card rounded-[30px] px-6 py-6 transition duration-300 ease-out hover:-translate-y-1 hover:border-[rgba(53,93,200,0.18)] hover:shadow-[0_22px_44px_-32px_rgba(22,32,45,0.32)] sm:px-7 sm:py-7">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.3em] text-[#6d7b89]">{section.label}</span>
+                  <div className="max-w-[34rem]">
+                    <h3 className="landing-display text-[1.9rem] leading-[1.02] tracking-[-0.03em] text-[#16202d]">{section.title}</h3>
+                    <p className="mt-3 text-sm leading-7 text-[#5f6d7b]">{section.description}</p>
+                  </div>
+                </div>
+              </article>
+            </SectionReveal>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function AudienceSection() {
+  return (
+    <section className="px-5 py-16 sm:px-8 lg:px-10 lg:py-24">
+      <div className="mx-auto max-w-[90rem]">
+        <SectionReveal className="rounded-[34px] border border-[rgba(22,32,45,0.08)] bg-[rgba(255,255,255,0.56)] px-6 py-8 sm:px-8 lg:px-10 lg:py-10">
+          <div className="grid gap-10 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1fr)] lg:items-start">
             <div>
-              <h2 className="text-3xl font-bold text-[#0F172A] sm:text-[36px]">Start Chatting With Your Documents</h2>
-              <p className="mt-3 text-base text-[#64748B]">Upload, ask, and discover insights with Dhiti, your AI document assistant.</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.34em] text-[#6d7b89]">Who it serves</p>
+              <h2
+                className="landing-display mt-3 max-w-[11ch] text-[clamp(2.2rem,4vw,3.8rem)] leading-[0.98] tracking-[-0.04em] text-[#16202d]"
+                style={{ textWrap: 'balance' }}
+              >
+                Built for people who read to decide.
+              </h2>
+              <p className="mt-5 max-w-[33ch] text-base leading-8 text-[#5d6b79]">
+                Different roles, same need: a reliable answer path that starts with the source material and stays useful
+                across follow-up work.
+              </p>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              {audienceBlocks.map((block, index) => (
+                <SectionReveal key={block.title} delay={0.05 + index * 0.05}>
+                  <article className="landing-card h-full rounded-[28px] px-5 py-5 transition duration-300 ease-out hover:-translate-y-1 hover:border-[rgba(53,93,200,0.18)] hover:shadow-[0_20px_40px_-30px_rgba(22,32,45,0.3)]">
+                    <p className="landing-display text-[1.6rem] leading-none tracking-[-0.03em] text-[#16202d]">{block.title}</p>
+                    <p className="mt-3 text-sm leading-7 text-[#5f6d7b]">{block.description}</p>
+                  </article>
+                </SectionReveal>
+              ))}
             </div>
           </div>
-          <Link to="/app" className="inline-flex h-14 shrink-0 items-center justify-center gap-3 rounded-xl bg-[#7C5CFF] px-9 text-base font-bold text-white shadow-[0_18px_34px_-18px_rgba(124,92,255,0.78)] transition hover:-translate-y-0.5 hover:bg-[#6F4EF3]">
-            Launch Dhiti
-            <ArrowIcon />
+        </SectionReveal>
+      </div>
+    </section>
+  )
+}
+
+function TrustSection() {
+  return (
+    <section id="trust-layer" className="px-5 py-16 sm:px-8 lg:px-10 lg:py-24">
+      <div className="mx-auto grid max-w-[90rem] gap-4 lg:grid-cols-12">
+        <SectionReveal className="lg:col-span-7">
+          <article className="landing-card rounded-[34px] px-6 py-7 sm:px-8 sm:py-8">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.34em] text-[#6d7b89]">Trust layer</p>
+            <h2
+              className="landing-display mt-4 max-w-[11ch] text-[clamp(2.1rem,4vw,3.8rem)] leading-[0.98] tracking-[-0.04em] text-[#16202d]"
+              style={{ textWrap: 'balance' }}
+            >
+              Clarity first, evidence close behind.
+            </h2>
+            <p className="mt-5 max-w-[42ch] text-base leading-8 text-[#5d6b79]">
+              Dhiti should feel like a premium reading room for documents. Calm enough to think in, sharp enough to trust,
+              and structured enough to keep evidence visible without turning the interface into a dashboard.
+            </p>
+          </article>
+        </SectionReveal>
+
+        <SectionReveal delay={0.06} className="lg:col-span-5">
+          <article className="landing-card h-full rounded-[34px] px-6 py-7 sm:px-8 sm:py-8">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.34em] text-[#6d7b89]">What Dhiti is not</p>
+            <div className="mt-4 space-y-3 text-sm leading-7 text-[#5d6b79]">
+              {[
+                'Not a generic chatbot with vague answers.',
+                'Not a fake SaaS dashboard with invented metrics.',
+                'Not a flashy AI startup surface full of neon gradients and spectacle.',
+              ].map((item) => (
+                <div key={item} className="rounded-[22px] border border-[rgba(22,32,45,0.08)] bg-[rgba(255,255,255,0.7)] px-4 py-3">
+                  {item}
+                </div>
+              ))}
+            </div>
+          </article>
+        </SectionReveal>
+      </div>
+    </section>
+  )
+}
+
+function ClosingSection() {
+  return (
+    <section className="px-5 pb-20 pt-8 sm:px-8 lg:px-10 lg:pb-24">
+      <div className="mx-auto max-w-[90rem]">
+        <SectionReveal className="landing-card overflow-hidden rounded-[36px] px-6 py-8 sm:px-8 sm:py-10 lg:px-10 lg:py-12">
+          <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.34em] text-[#6d7b89]">Ready to begin</p>
+              <h2
+                className="landing-display mt-3 max-w-[11ch] text-[clamp(2.3rem,4.8vw,4.4rem)] leading-[0.96] tracking-[-0.04em] text-[#16202d]"
+                style={{ textWrap: 'balance' }}
+              >
+                Start with one document and one clear question.
+              </h2>
+              <p className="mt-5 max-w-[34ch] text-base leading-8 text-[#5d6b79]">
+                Upload the material, ask normally, and keep the answer path close enough to trust.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-3">
+              <CTAButton to="/register">Create account</CTAButton>
+              <CTAButton to="/login" variant="secondary">
+                Sign in
+              </CTAButton>
+            </div>
+          </div>
+        </SectionReveal>
+      </div>
+    </section>
+  )
+}
+
+function Footer() {
+  return (
+    <footer className="border-t border-[rgba(22,32,45,0.06)] px-5 py-6 sm:px-8 lg:px-10">
+      <div className="mx-auto flex max-w-[90rem] flex-col gap-3 text-sm text-[#667281] sm:flex-row sm:items-center sm:justify-between">
+        <p>Copyright 2026 Dhiti. All rights reserved.</p>
+        <div className="flex flex-wrap gap-6">
+          <a href="#why-dhiti" className="transition hover:text-[#355dc8]">
+            Why Dhiti
+          </a>
+          <a href="#how-it-works" className="transition hover:text-[#355dc8]">
+            How it works
+          </a>
+          <Link to="/login" className="transition hover:text-[#355dc8]">
+            Sign in
           </Link>
         </div>
-      </SectionReveal>
-    </section>
+      </div>
+    </footer>
   )
 }
 
 export function LandingPage() {
   return (
-    <main className="min-h-screen bg-[#FAFAFC] font-['Inter'] text-[#0F172A]">
-      <div className="relative z-40 px-5 pt-5 sm:px-8 lg:px-10">
-        <header className="mx-auto flex max-w-[1440px] items-center justify-between rounded-[20px] border border-[#EAEAF3]/90 bg-white/88 px-5 py-4 shadow-[0_16px_60px_-42px_rgba(15,23,42,0.36)] backdrop-blur-xl">
-          <BrandMark compact />
-          <nav className="hidden items-center gap-16 text-sm font-semibold text-[#0F172A]/80 lg:flex">
-            {navItems.map((item) => (
-              <a key={item} href={`#${item === 'Features' ? 'features' : item === 'How It Works' ? 'how-it-works' : 'demo'}`} className="transition hover:text-[#7C5CFF]">
-                {item}
-              </a>
-            ))}
-          </nav>
-          <div className="flex items-center gap-3">
-            <Link to="/login" className="hidden rounded-xl px-4 py-2 text-sm font-semibold text-[#0F172A] transition hover:bg-[#F4F0FF] sm:inline-flex">
-              Sign In
-            </Link>
-            <Link to="/register" className="inline-flex h-11 items-center gap-3 rounded-xl bg-[#7C5CFF] px-5 text-sm font-bold text-white shadow-[0_14px_28px_-18px_rgba(124,92,255,0.8)] transition hover:-translate-y-0.5 hover:bg-[#6F4EF3]">
-              Get Started
-              <ArrowIcon />
-            </Link>
-          </div>
-        </header>
-      </div>
+    <main className="landing-surface min-h-screen">
+      <div className="landing-paper-noise" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[22rem] bg-[radial-gradient(circle_at_top,rgba(53,93,200,0.06),transparent_54%)]" />
 
+      <Header />
       <HeroSection />
-      <FeatureCards />
-      <HowItWorks />
-      <DemoSection />
-      <CtaSection />
-
-      <footer className="px-5 pb-8 pt-4 sm:px-8 lg:px-10">
-        <div className="mx-auto flex max-w-[1360px] flex-col gap-5 border-t border-[#EAEAF3] pt-7 text-sm text-[#64748B] md:flex-row md:items-center md:justify-between">
-          <p>© 2026 Dhiti. All rights reserved.</p>
-          <div className="flex gap-12">
-            <a href="#demo" className="hover:text-[#7C5CFF]">Documentation</a>
-            <a href="#features" className="hover:text-[#7C5CFF]">GitHub</a>
-            <a href="#features" className="hover:text-[#7C5CFF]">Privacy Policy</a>
-          </div>
-        </div>
-      </footer>
+      <ProofSection />
+      <FlowSection />
+      <AudienceSection />
+      <TrustSection />
+      <ClosingSection />
+      <Footer />
     </main>
   )
 }

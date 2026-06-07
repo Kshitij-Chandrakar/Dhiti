@@ -1,26 +1,105 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600&family=Baskervville:ital@0;1&family=Google+Sans+Code:wght@400&family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Public+Sans:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --bg-page: #ffffff;
-  --ink-main: #1d1240;
-  --ink-muted: #5f547f;
-  --line-soft: rgba(126, 88, 184, 0.14);
+  color-scheme: light;
+
+  --font-sans:
+    Inter, "Segoe UI", "Helvetica Neue", Arial, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    sans-serif;
+  --font-display:
+    Inter, "Segoe UI", "Helvetica Neue", Arial, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    sans-serif;
+  --landing-font-sans:
+    "Public Sans", "Segoe UI", "Helvetica Neue", Arial, ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, sans-serif;
+  --landing-font-display:
+    "Baskervville", Georgia, Cambria, "Times New Roman", Times, serif;
+  --landing-font-mono:
+    "Google Sans Code", Inter, "Segoe UI", "Helvetica Neue", Arial, ui-sans-serif, system-ui,
+    -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --bg-page: #f5f6f8;
+  --bg-subtle: #eef1f5;
+  --surface-primary: #ffffff;
+  --surface-secondary: #fafbfc;
+  --surface-elevated: #ffffff;
+
+  --ink-main: #161c26;
+  --ink-soft: #485260;
+  --ink-muted: #667281;
+  --ink-subtle: #8a95a3;
+  --ink-inverse: #ffffff;
+
+  --border-soft: #dde3ea;
+  --border-strong: #c7d0da;
+  --line-soft: rgba(79, 95, 112, 0.18);
+
+  --accent-500: #3559d8;
+  --accent-600: #2848b8;
+  --accent-700: #1f3990;
+  --accent-soft: rgba(53, 89, 216, 0.1);
+  --focus-ring: rgba(53, 89, 216, 0.22);
+
+  --destructive-500: #c64949;
+  --destructive-soft: rgba(198, 73, 73, 0.12);
+
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+
+  --shadow-card: 0 14px 36px -28px rgba(22, 28, 38, 0.18);
+  --shadow-luxe: 0 16px 40px -30px rgba(22, 28, 38, 0.24);
+
+  --landing-paper: #f6f5f1;
+  --landing-paper-deep: #f0efe9;
+  --landing-surface: rgba(243, 245, 247, 0.86);
+  --landing-panel: rgba(255, 255, 255, 0.9);
+  --landing-line: rgba(122, 137, 155, 0.22);
+  --landing-line-strong: rgba(22, 32, 45, 0.12);
+  --landing-ink: #16202d;
+  --landing-ink-soft: #4f5d6c;
+  --landing-blue-gray: #e8edf3;
+  --landing-cobalt: #3d63c8;
+  --landing-cobalt-soft: rgba(61, 99, 200, 0.14);
+  --landing-cobalt-strong: #294eaf;
+  --landing-shadow: 0 18px 42px -34px rgba(31, 43, 62, 0.34);
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
+  background: var(--bg-page);
+  scroll-behavior: smooth;
 }
 
 body {
   margin: 0;
-  min-height: 100vh;
-  font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  min-height: 100dvh;
+  font-family: var(--font-sans);
   color: var(--ink-main);
-  background: var(--bg-page);
+  background:
+    radial-gradient(circle at top right, rgba(53, 89, 216, 0.04), transparent 24rem),
+    linear-gradient(180deg, #f7f8fa 0%, var(--bg-page) 100%);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
 }
 
 a {
@@ -28,8 +107,173 @@ a {
   text-decoration: none;
 }
 
+::selection {
+  color: var(--ink-inverse);
+  background: var(--accent-600);
+}
+
+:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
 #root {
-  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.landing-surface {
+  position: relative;
+  overflow: clip;
+  color: var(--landing-ink);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.48), rgba(255, 255, 255, 0.18)),
+    linear-gradient(180deg, var(--landing-paper) 0%, #f7f6f2 35%, #f2f4f3 100%);
+  font-family: var(--landing-font-sans);
+}
+
+.landing-paper-noise {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.11;
+  background-image:
+    radial-gradient(circle at 18% 22%, rgba(74, 90, 110, 0.28) 0.55px, transparent 0.7px),
+    radial-gradient(circle at 80% 58%, rgba(74, 90, 110, 0.16) 0.55px, transparent 0.72px);
+  background-size: 24px 24px, 28px 28px;
+  mix-blend-mode: multiply;
+}
+
+.landing-display {
+  font-family: var(--landing-font-display);
+}
+
+.figma-frame54-hero {
+  --figma-frame54-scale: 0.88;
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background: #f7f7f7;
+}
+
+.figma-frame54-stage {
+  width: calc(1366px * var(--figma-frame54-scale));
+  height: calc(768px * var(--figma-frame54-scale));
+  margin-left: clamp(0px, 2vw, 32px);
+  margin-right: auto;
+  overflow: visible;
+}
+
+.figma-frame54-canvas {
+  width: 1366px;
+  height: 768px;
+  transform: scale(var(--figma-frame54-scale));
+  transform-origin: top left;
+}
+
+.figma-frame54-root {
+  font-family: var(--landing-font-mono);
+}
+
+.figma-frame54-root .content-stretch {
+  align-content: stretch;
+}
+
+.figma-frame54-root [class*="Google_Sans_Code"] {
+  font-family: "Google Sans Code", var(--landing-font-mono) !important;
+}
+
+.figma-frame54-root [class*="Inter:Regular"] {
+  font-family: Inter, var(--font-sans) !important;
+}
+
+.figma-frame54-root .figma-flow-dot {
+  fill: #2f74ff;
+  filter: drop-shadow(0 0 3px rgba(81, 139, 254, 0.72));
+  opacity: 0.92;
+}
+
+.figma-frame54-reader {
+  position: absolute;
+  right: clamp(-96px, -5vw, -48px);
+  bottom: clamp(-12px, 1vw, 24px);
+  z-index: 1;
+  width: clamp(285px, 24vw, 460px);
+  height: auto;
+  pointer-events: none;
+}
+
+@media (min-width: 1536px) and (min-height: 860px) {
+  .figma-frame54-hero {
+    --figma-frame54-scale: 0.96;
+  }
+}
+
+@media (min-width: 1280px) and (max-height: 780px) {
+  .figma-frame54-hero {
+    --figma-frame54-scale: 0.84;
+  }
+}
+
+@media (max-width: 1279px) {
+  .figma-frame54-hero {
+    --figma-frame54-scale: 0.74;
+  }
+
+  .figma-frame54-reader {
+    display: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .figma-frame54-hero {
+    --figma-frame54-scale: 0.56;
+  }
+}
+
+@media (max-width: 767px) {
+  .figma-frame54-hero {
+    --figma-frame54-scale: 0.4;
+  }
+}
+
+@media (max-width: 520px) {
+  .figma-frame54-hero {
+    --figma-frame54-scale: 0.28;
+  }
+}
+
+.landing-rule {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(61, 99, 200, 0.5), transparent);
+}
+
+.landing-card {
+  border: 1px solid var(--landing-line);
+  background: var(--landing-panel);
+  box-shadow: var(--landing-shadow);
+  backdrop-filter: blur(10px);
+}
+
+.landing-chip {
+  border: 1px solid rgba(61, 99, 200, 0.14);
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 12px 28px -24px rgba(21, 31, 45, 0.28);
+}
+
+.landing-selection {
+  background: linear-gradient(90deg, rgba(61, 99, 200, 0.08), rgba(61, 99, 200, 0.18));
+}
+
+.landing-answer-glow {
+  position: absolute;
+  inset: -8% auto auto 56%;
+  width: 12rem;
+  height: 12rem;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(61, 99, 200, 0.14), transparent 68%);
+  filter: blur(32px);
+  opacity: 0.7;
+  pointer-events: none;
 }
 
 .aurora-grid {
@@ -42,32 +286,33 @@ a {
   inset: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(to right, transparent 0, transparent calc(100% - 1px), rgba(158, 128, 214, 0.08) calc(100% - 1px)),
-    linear-gradient(to bottom, transparent 0, transparent calc(100% - 1px), rgba(158, 128, 214, 0.08) calc(100% - 1px));
-  background-size: 92px 92px;
-  mask-image: radial-gradient(circle at 52% 36%, black 18%, transparent 74%);
+    linear-gradient(to right, transparent 0, transparent calc(100% - 1px), rgba(130, 145, 163, 0.05) calc(100% - 1px)),
+    linear-gradient(to bottom, transparent 0, transparent calc(100% - 1px), rgba(130, 145, 163, 0.05) calc(100% - 1px));
+  background-size: 96px 96px;
+  mask-image: radial-gradient(circle at 52% 36%, black 12%, transparent 72%);
 }
 
 .gradient-chip {
-  background: linear-gradient(115deg, #7d4bff 0%, #c95fff 45%, #ff8f6b 100%);
+  background: linear-gradient(115deg, var(--accent-600) 0%, var(--accent-500) 100%);
 }
 
 .auth-glass-card {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.7));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(250, 251, 252, 0.92));
+  border-color: rgba(221, 227, 234, 0.92);
 }
 
 .auth-grain {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.58) 0.6px, transparent 0.6px);
-  background-size: 4px 4px;
-  mix-blend-mode: soft-light;
+  background-image: radial-gradient(rgba(79, 95, 112, 0.06) 0.55px, transparent 0.55px);
+  background-size: 5px 5px;
+  mix-blend-mode: normal;
+  opacity: 0.3;
 }
 
 .auth-cloud {
   position: absolute;
   border-radius: 9999px;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.92), rgba(238, 221, 255, 0.78));
-  box-shadow: 0 26px 48px -40px rgba(114, 78, 186, 0.55);
-  filter: blur(0.2px);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(243, 246, 249, 0.96));
+  box-shadow: 0 16px 36px -30px rgba(22, 28, 38, 0.16);
 }
 
 .auth-cloud::before,
@@ -94,25 +339,24 @@ a {
 
 .auth-float-card {
   position: absolute;
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  background: linear-gradient(140deg, rgba(255, 255, 255, 0.78), rgba(243, 228, 255, 0.6));
-  box-shadow: 0 30px 56px -38px rgba(119, 77, 193, 0.7);
-  backdrop-filter: blur(12px);
+  border: 1px solid rgba(221, 227, 234, 0.88);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 18px 34px -28px rgba(22, 28, 38, 0.16);
 }
 
 .glass-card {
-  background: linear-gradient(140deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.75));
-  border: 1px solid rgba(171, 143, 217, 0.25);
-  backdrop-filter: blur(10px);
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(221, 227, 234, 0.9);
+  box-shadow: var(--shadow-card);
 }
 
 .bubble-pulse {
-  animation: drift 8s ease-in-out infinite;
+  animation: drift 10s ease-in-out infinite;
 }
 
 .app-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(155, 123, 219, 0.35) transparent;
+  scrollbar-color: rgba(102, 114, 129, 0.45) transparent;
 }
 
 .app-scrollbar::-webkit-scrollbar {
@@ -127,15 +371,15 @@ a {
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: content-box;
-  background-color: rgba(155, 123, 219, 0.35);
+  background-color: rgba(102, 114, 129, 0.45);
 }
 
 .typing-dot {
   width: 7px;
   height: 7px;
   border-radius: 999px;
-  background: #9a65ff;
-  opacity: 0.35;
+  background: var(--accent-500);
+  opacity: 0.42;
   animation: typing-blink 1.2s ease-in-out infinite;
 }
 
@@ -149,19 +393,19 @@ a {
 
 .workspace-shell {
   background:
-    radial-gradient(circle at 84% 10%, rgba(236, 72, 153, 0.035), transparent 24rem),
-    radial-gradient(circle at 12% 96%, rgba(139, 92, 246, 0.05), transparent 28rem),
-    #f4f4f6;
+    radial-gradient(circle at 88% 12%, rgba(53, 89, 216, 0.04), transparent 22rem),
+    radial-gradient(circle at 10% 100%, rgba(22, 28, 38, 0.03), transparent 24rem),
+    var(--bg-page);
 }
 
 .workspace-panel-shadow {
-  box-shadow: 0 18px 52px -38px rgba(41, 28, 55, 0.42);
+  box-shadow: var(--shadow-card);
 }
 
 .workspace-empty-state {
   background:
-    radial-gradient(circle at 50% 34%, rgba(245, 237, 255, 0.72), transparent 17rem),
-    linear-gradient(150deg, rgba(255, 255, 255, 0.98), rgba(253, 252, 255, 0.92));
+    radial-gradient(circle at 50% 30%, rgba(53, 89, 216, 0.06), transparent 16rem),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(250, 251, 252, 0.94));
 }
 
 .workspace-glow {
@@ -169,20 +413,20 @@ a {
   width: 18rem;
   height: 18rem;
   border-radius: 999px;
-  filter: blur(80px);
-  opacity: 0.22;
+  filter: blur(92px);
+  opacity: 0.12;
 }
 
 .workspace-glow-left {
   left: 14%;
   top: 28%;
-  background: #d9c1ff;
+  background: #c9d6ff;
 }
 
 .workspace-glow-right {
   right: 13%;
   top: 18%;
-  background: #ffc1df;
+  background: #d9e2ef;
 }
 
 .dhiti-orb {
@@ -190,7 +434,7 @@ a {
   width: 112px;
   height: 112px;
   margin-inline: auto;
-  animation: orb-float 5.8s ease-in-out infinite;
+  animation: orb-float 7.2s ease-in-out infinite;
 }
 
 .dhiti-orb-compact {
@@ -200,46 +444,46 @@ a {
 
 .dhiti-orb-halo {
   position: absolute;
-  inset: 4%;
+  inset: 6%;
   border-radius: 999px;
-  background: radial-gradient(circle, rgba(165, 114, 255, 0.35), rgba(217, 177, 255, 0.12) 52%, transparent 72%);
-  filter: blur(11px);
-  animation: orb-breathe 4s ease-in-out infinite;
+  background: radial-gradient(circle, rgba(53, 89, 216, 0.14), rgba(53, 89, 216, 0.03) 58%, transparent 76%);
+  filter: blur(14px);
+  animation: orb-breathe 5.4s ease-in-out infinite;
 }
 
 .dhiti-orb-sphere {
   position: absolute;
   inset: 13%;
   overflow: hidden;
-  border: 1px solid rgba(184, 137, 255, 0.42);
+  border: 1px solid rgba(53, 89, 216, 0.16);
   border-radius: 999px;
   background:
-    radial-gradient(circle at 68% 30%, rgba(255, 255, 255, 0.94), transparent 24%),
-    radial-gradient(circle at 36% 68%, rgba(255, 188, 231, 0.72), transparent 34%),
-    linear-gradient(145deg, rgba(237, 221, 255, 0.92), rgba(165, 112, 249, 0.82) 55%, rgba(255, 172, 214, 0.76));
+    radial-gradient(circle at 68% 28%, rgba(255, 255, 255, 0.92), transparent 22%),
+    radial-gradient(circle at 34% 68%, rgba(222, 229, 238, 0.68), transparent 32%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(232, 237, 244, 0.94) 58%, rgba(217, 225, 236, 0.9));
   box-shadow:
-    inset 12px 10px 22px rgba(255, 255, 255, 0.72),
-    inset -12px -14px 24px rgba(137, 85, 226, 0.22),
-    0 18px 34px -18px rgba(137, 85, 226, 0.74);
+    inset 10px 8px 18px rgba(255, 255, 255, 0.82),
+    inset -10px -12px 18px rgba(102, 114, 129, 0.08),
+    0 16px 28px -20px rgba(22, 28, 38, 0.16);
 }
 
 .dhiti-orb-shine {
   position: absolute;
-  inset: 12% 34% 44% 12%;
+  inset: 12% 34% 46% 12%;
   border-radius: 999px;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.06));
-  filter: blur(2px);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.1));
+  filter: blur(1px);
   transform: rotate(-18deg);
 }
 
 .dhiti-orb-core {
   position: absolute;
   inset: 24%;
-  border: 1px solid rgba(255, 255, 255, 0.42);
+  border: 1px solid rgba(53, 89, 216, 0.18);
   border-radius: 999px;
   box-shadow:
-    0 0 0 8px rgba(255, 255, 255, 0.08),
-    0 0 0 16px rgba(255, 255, 255, 0.05);
+    0 0 0 7px rgba(53, 89, 216, 0.04),
+    0 0 0 14px rgba(53, 89, 216, 0.025);
 }
 
 @keyframes drift {
@@ -247,30 +491,33 @@ a {
   100% {
     transform: translate3d(0, 0, 0) scale(1);
   }
+
   50% {
-    transform: translate3d(0, -10px, 0) scale(1.03);
+    transform: translate3d(0, -8px, 0) scale(1.01);
   }
 }
 
 @keyframes orb-float {
   0%,
   100% {
-    transform: translate3d(0, 0, 0) rotate(-2deg);
+    transform: translate3d(0, 0, 0) rotate(-1deg);
   }
+
   50% {
-    transform: translate3d(0, -12px, 0) rotate(3deg);
+    transform: translate3d(0, -8px, 0) rotate(1.5deg);
   }
 }
 
 @keyframes orb-breathe {
   0%,
   100% {
-    opacity: 0.72;
-    transform: scale(0.96);
+    opacity: 0.52;
+    transform: scale(0.98);
   }
+
   50% {
-    opacity: 1;
-    transform: scale(1.12);
+    opacity: 0.9;
+    transform: scale(1.06);
   }
 }
 
@@ -280,17 +527,49 @@ a {
     opacity: 0.25;
     transform: translateY(0);
   }
+
   50% {
     opacity: 1;
     transform: translateY(-1px);
   }
 }
 
+.chat-skeleton {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(228, 234, 243, 0.92), rgba(218, 226, 237, 0.86));
+}
+
+.chat-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.62), transparent);
+  animation: skeleton-shimmer 1.8s ease-in-out infinite;
+}
+
+@keyframes skeleton-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  html:focus-within {
+    scroll-behavior: auto;
+  }
+
   .bubble-pulse,
   .dhiti-orb,
   .dhiti-orb-halo,
-  .typing-dot {
+  .typing-dot,
+  .chat-skeleton::after {
     animation: none;
+  }
+
+  .figma-frame54-root .figma-flow-dot {
+    display: none;
   }
 }

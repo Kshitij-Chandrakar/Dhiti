@@ -64,10 +64,10 @@ class _MockMessage:
 class _MockRAGService:
     search_results = []
 
-    def search(self, query: str, user_id: str, limit: int = 5):
+    def search(self, query: str, user_id: str, limit: int = 5, document_ids=None):
         return list(self.__class__.search_results)
 
-    def search_with_diagnostics(self, query: str, user_id: str, limit: int = 5):
+    def search_with_diagnostics(self, query: str, user_id: str, limit: int = 5, document_ids=None):
         return {
             "results": list(self.__class__.search_results),
             "embedding_ms": 0.0,
@@ -112,6 +112,10 @@ async def _mock_load_user_memories(_user_id):
     return []
 
 
+async def _mock_load_selected_documents(document_ids, user_id):
+    return [SimpleNamespace(id=document_id, user_id=user_id) for document_id in document_ids]
+
+
 def _setup_test_dependencies(monkeypatch, rag_results, threshold: float):
     async def _noop_init_db():
         return None
@@ -128,6 +132,7 @@ def _setup_test_dependencies(monkeypatch, rag_results, threshold: float):
         lambda: mock_rag,
     )
     monkeypatch.setattr(chat_router, "_load_user_memories", _mock_load_user_memories)
+    monkeypatch.setattr(chat_router, "_load_selected_documents", _mock_load_selected_documents)
     monkeypatch.setattr(chat_router, "OllamaService", _MockOllamaService)
     monkeypatch.setattr(chat_router.settings, "max_message_length", 4000)
     monkeypatch.setattr(chat_router.settings, "max_history_messages", 20)
@@ -145,6 +150,8 @@ def _make_request(client: TestClient):
     payload = {
         "conversation_id": "665ff0c0f1c2bdf3e3a1b0bb",
         "message": "Tell me about machine learning.",
+        "document_mode": True,
+        "document_ids": ["665ff0c0f1c2bdf3e3a1b0c1"],
     }
     return client.post("/api/v1/chat/complete", json=payload)
 
@@ -171,7 +178,7 @@ def test_chat_complete_rag_threshold_includes_chunks_above_threshold(monkeypatch
 def test_chat_complete_rag_threshold_excludes_chunks_below_threshold(monkeypatch):
     _setup_test_dependencies(
         monkeypatch,
-        rag_results=[{"chunk_text": "Low relevance chunk", "document_id": "doc-1", "similarity_score": 0.4}],
+        rag_results=[{"chunk_text": "Low relevance chunk", "document_id": "doc-1", "similarity_score": 0.2}],
         threshold=0.6,
     )
 
@@ -182,9 +189,8 @@ def test_chat_complete_rag_threshold_excludes_chunks_below_threshold(monkeypatch
         app.dependency_overrides.clear()
 
     assert response.status_code == 200, response.text
-    prompt = _MockOllamaService.prompts[0]
-    assert "Retrieved Context:" not in prompt
-    assert "Low relevance chunk" not in prompt
+    assert response.json() == {"response": chat_router.DOCUMENT_MODE_NO_CONTEXT_RESPONSE}
+    assert _MockOllamaService.prompts == []
 
 
 def test_chat_complete_rag_threshold_mixed_scores_keep_only_valid_chunks(monkeypatch):
@@ -229,7 +235,23 @@ def test_chat_complete_rag_threshold_no_valid_chunks_uses_empty_context_label(mo
         app.dependency_overrides.clear()
 
     assert response.status_code == 200, response.text
-    prompt = _MockOllamaService.prompts[0]
-    assert "Retrieved Context:" not in prompt
-    assert "Low relevance chunk" not in prompt
-    assert "Missing score chunk" not in prompt
+    assert response.json() == {"response": chat_router.DOCUMENT_MODE_NO_CONTEXT_RESPONSE}
+    assert _MockOllamaService.prompts == []
+
+
+def test_chat_complete_rag_threshold_uses_soft_fallback_context_when_close(monkeypatch):
+    _setup_test_dependencies(
+        monkeypatch,
+        rag_results=[{"chunk_text": "Soft fallback chunk", "document_id": "doc-1", "similarity_score": 0.45}],
+        threshold=0.6,
+    )
+
+    try:
+        with TestClient(app) as client:
+            response = _make_request(client)
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 200, response.text
+    context_block = _extract_context_block(_MockOllamaService.prompts[0])
+    assert "Soft fallback chunk" in context_block

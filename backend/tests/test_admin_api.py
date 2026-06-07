@@ -21,8 +21,15 @@ from app.routers.auth import get_current_user
 class _MockCountQuery:
     def __init__(self, count_value: int):
         self._count_value = count_value
+        self._error = None
+
+    def with_error(self, error: Exception):
+        self._error = error
+        return self
 
     async def count(self):
+        if self._error is not None:
+            raise self._error
         return self._count_value
 
 
@@ -61,9 +68,11 @@ class _MockRawCursor:
 class _MockRawCollection:
     last_query = None
     last_projection = None
+    ping_error = None
 
     def __init__(self, docs):
         self._docs = [dict(doc) for doc in docs]
+        self.database = _MockDatabase()
 
     def find(self, query, projection):
         self.__class__.last_query = query
@@ -76,6 +85,15 @@ class _MockRawCollection:
                     projected_doc[field] = doc[field]
             projected_docs.append(projected_doc)
         return _MockRawCursor(projected_docs)
+
+
+class _MockDatabase:
+    async def command(self, name: str):
+        if name != "ping":
+            raise RuntimeError("Unsupported command")
+        if _MockRawCollection.ping_error is not None:
+            raise _MockRawCollection.ping_error
+        return {"ok": 1}
 
 
 class _MockUser:
@@ -133,6 +151,40 @@ class _MockDocumentRecord:
         return _MockCountQuery(cls.count_value)
 
 
+class _MockMemory:
+    count_value = 0
+    count_error = None
+
+    @classmethod
+    def find_all(cls):
+        query = _MockCountQuery(cls.count_value)
+        if cls.count_error is not None:
+            query.with_error(cls.count_error)
+        return query
+
+
+class _MockRAGCollection:
+    count_error = None
+
+    def count(self):
+        if self.__class__.count_error is not None:
+            raise self.__class__.count_error
+        return 0
+
+
+class _MockRAGService:
+    init_error = None
+
+    def __init__(self):
+        self._collection = _MockRAGCollection()
+
+
+def _get_mock_rag_service():
+    if _MockRAGService.init_error is not None:
+        raise _MockRAGService.init_error
+    return _MockRAGService()
+
+
 def _seed_users():
     _MockUser.store = {
         "665ff0c0f1c2bdf3e3a1b0a1": _MockUser(
@@ -176,13 +228,20 @@ def _setup_test_dependencies(monkeypatch, role: str):
     monkeypatch.setattr(admin_router, "Conversation", _MockConversation)
     monkeypatch.setattr(admin_router, "Message", _MockMessage)
     monkeypatch.setattr(admin_router, "DocumentRecord", _MockDocumentRecord)
+    monkeypatch.setattr(admin_router, "Memory", _MockMemory)
+    monkeypatch.setattr(admin_router, "get_rag_service", _get_mock_rag_service)
 
     _seed_users()
     _MockConversation.count_value = 7
     _MockMessage.count_value = 19
     _MockDocumentRecord.count_value = 3
+    _MockMemory.count_value = 11
+    _MockMemory.count_error = None
     _MockRawCollection.last_query = None
     _MockRawCollection.last_projection = None
+    _MockRawCollection.ping_error = None
+    _MockRAGCollection.count_error = None
+    _MockRAGService.init_error = None
 
     def _override_auth():
         return SimpleNamespace(
@@ -236,6 +295,83 @@ def test_admin_endpoints_reject_non_admin_users(monkeypatch):
 
     assert response.status_code == 403
     assert response.json() == {"detail": "Admin access required"}
+
+
+def test_admin_system_status_allows_admin_access(monkeypatch):
+    _setup_test_dependencies(monkeypatch, role="admin")
+
+    try:
+        with TestClient(app) as client:
+            response = client.get("/api/v1/admin/system/status")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert set(payload.keys()) == {
+        "backend_api",
+        "mongodb",
+        "authentication",
+        "memory_system",
+        "rag_engine",
+        "checked_at",
+    }
+    assert payload["backend_api"]["label"] == "Backend API"
+    assert payload["mongodb"]["label"] == "MongoDB"
+    assert payload["authentication"]["label"] == "Authentication"
+    assert payload["memory_system"]["label"] == "Memory System"
+    assert payload["rag_engine"]["label"] == "RAG Engine"
+    assert payload["mongodb"]["status"] == "online"
+    assert payload["memory_system"]["status"] == "online"
+    assert payload["rag_engine"]["status"] == "online"
+
+
+def test_admin_system_status_rejects_non_admin_users(monkeypatch):
+    _setup_test_dependencies(monkeypatch, role="user")
+
+    try:
+        with TestClient(app) as client:
+            response = client.get("/api/v1/admin/system/status")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Admin access required"}
+
+
+def test_admin_system_status_handles_mongodb_failure_without_crashing(monkeypatch):
+    _setup_test_dependencies(monkeypatch, role="admin")
+    _MockRawCollection.ping_error = RuntimeError("mongodb unavailable")
+
+    try:
+        with TestClient(app) as client:
+            response = client.get("/api/v1/admin/system/status")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["mongodb"]["status"] == "offline"
+    assert payload["memory_system"]["status"] == "online"
+    assert payload["rag_engine"]["status"] == "online"
+
+
+def test_admin_system_status_service_errors_degrade_individual_services(monkeypatch):
+    _setup_test_dependencies(monkeypatch, role="admin")
+    _MockMemory.count_error = RuntimeError("memory unavailable")
+    _MockRAGCollection.count_error = RuntimeError("rag unavailable")
+
+    try:
+        with TestClient(app) as client:
+            response = client.get("/api/v1/admin/system/status")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["mongodb"]["status"] == "online"
+    assert payload["memory_system"]["status"] == "offline"
+    assert payload["rag_engine"]["status"] == "offline"
 
 
 def test_admin_can_disable_and_enable_user(monkeypatch):

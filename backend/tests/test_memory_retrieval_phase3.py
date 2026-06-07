@@ -344,7 +344,7 @@ def test_prompt_injection_with_retrieved_memories():
         known_user_facts=["User likes Python", "User is a CSE student"],
     )
 
-    assert "Relevant User Memories:" in prompt
+    assert "User Memory:" in prompt
     assert "- User likes Python" in prompt
     assert "- User is a CSE student" in prompt
     assert "Known User Facts:" not in prompt
@@ -358,7 +358,7 @@ def test_prompt_injection_with_favorite_color_memory():
         known_user_facts=["User favourite color is blue"],
     )
 
-    assert "Relevant User Memories:" in prompt
+    assert "User Memory:" in prompt
     assert "- User favourite color is blue" in prompt
 
 
@@ -370,7 +370,7 @@ def test_no_memory_fallback_omits_memory_section():
         known_user_facts=[],
     )
 
-    assert "Relevant User Memories:" not in prompt
+    assert "User Memory:" not in prompt
 
 
 def test_chat_memory_loader_uses_current_user_message(monkeypatch):
@@ -394,6 +394,33 @@ def test_chat_memory_loader_uses_current_user_message(monkeypatch):
 
     assert calls == [("user-1", "What programming language do I enjoy using?", 5)]
     assert memories[0].content == "User likes Python"
+
+
+def test_chat_memory_loader_falls_back_to_high_importance_memories(monkeypatch):
+    async def _fake_retrieve(user_id, query, limit):
+        return []
+
+    async def _fake_migrate(_user_id):
+        return []
+
+    async def _fake_load_structured(_user_id):
+        return [
+            SimpleNamespace(content="User name is Kshitij", memory_type="identity", importance_score=1.0),
+            SimpleNamespace(content="User likes Python", memory_type="preference", importance_score=0.8),
+            SimpleNamespace(content="User lives in Raigarh", memory_type="location", importance_score=0.7),
+        ]
+
+    monkeypatch.setattr(chat_router, "retrieve_relevant_memories", _fake_retrieve)
+    monkeypatch.setattr(chat_router, "migrate_legacy_memories", _fake_migrate)
+    monkeypatch.setattr(chat_router, "load_structured_memories", _fake_load_structured)
+
+    token = chat_router._memory_query_context.set("What language do I like?")
+    try:
+        memories = asyncio.run(chat_router._load_user_memories("user-1"))
+    finally:
+        chat_router._memory_query_context.reset(token)
+
+    assert [memory.content for memory in memories] == ["User name is Kshitij", "User likes Python"]
 
 
 def test_cross_session_memory_recall_via_semantic_retrieval(monkeypatch):

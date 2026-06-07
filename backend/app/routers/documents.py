@@ -1,4 +1,5 @@
 from datetime import datetime
+import logging
 from pathlib import Path
 from typing import List
 from uuid import uuid4
@@ -14,6 +15,7 @@ from app.routers.auth import get_current_user
 from app.services.rag import get_rag_service
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt"}
 UPLOADS_DIR = Path(__file__).resolve().parents[2] / "uploads"
@@ -119,12 +121,13 @@ async def upload_document(
     # After MongoDB save, chunk the file and store embeddings in Chroma.
     rag_service = get_rag_service()
     try:
-        rag_service.index_document(
+        indexed_chunks = rag_service.index_document(
             document_id=str(document.id),
             user_id=str(current_user.id),
             file_path=document.storage_path,
             file_type=document.file_type,
         )
+        logger.info("[RAG Upload] document_id=%s indexed_chunks=%s", str(document.id), indexed_chunks)
     except Exception:
         if storage_path.exists():
             storage_path.unlink()

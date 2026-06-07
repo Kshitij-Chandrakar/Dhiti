@@ -34,6 +34,7 @@ import {
 
 import {
   fetchAdminSummary,
+  fetchAdminSystemStatus,
   fetchRecentAdminUsers,
   formatCompactNumber,
   formatDate,
@@ -298,34 +299,117 @@ function PlatformActivityPanel({ summary }) {
   )
 }
 
-function SystemStatusPanel({ hasError }) {
-  const checkedAt = new Intl.DateTimeFormat('en-US', {
+const systemStatusOrder = ['backend_api', 'mongodb', 'authentication', 'memory_system', 'rag_engine']
+
+function formatSystemCheckedAt(value) {
+  if (!value) {
+    return 'Checking...'
+  }
+
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) {
+    return 'Checking...'
+  }
+
+  return new Intl.DateTimeFormat('en-US', {
     hour: 'numeric',
     minute: '2-digit',
     second: '2-digit',
-  }).format(new Date())
-  const statuses = [
-    { label: 'Backend API', online: !hasError, detail: 'Admin endpoints' },
-    { label: 'MongoDB', online: !hasError, detail: 'Data layer' },
-    { label: 'Authentication', online: !hasError, detail: 'JWT / RBAC' },
-    { label: 'Memory System', online: !hasError, detail: 'User memories' },
-    { label: 'RAG Engine', online: !hasError, detail: 'Document retrieval' },
+  }).format(date)
+}
+
+function getSystemStatusAppearance(status) {
+  if (status === 'online') {
+    return {
+      label: 'Online',
+      textClassName: 'text-[#16A34A]',
+      dotClassName: 'bg-[#22C55E]',
+    }
+  }
+
+  if (status === 'degraded') {
+    return {
+      label: 'Degraded',
+      textClassName: 'text-[#D97706]',
+      dotClassName: 'bg-[#F59E0B]',
+    }
+  }
+
+  return {
+    label: 'Offline',
+    textClassName: 'text-[#EF4444]',
+    dotClassName: 'bg-[#EF4444]',
+  }
+}
+
+function buildFallbackSystemStatuses() {
+  return [
+    { label: 'Backend API', detail: 'Admin endpoints', status: 'offline', latency_ms: null },
+    { label: 'MongoDB', detail: 'Data layer', status: 'offline', latency_ms: null },
+    { label: 'Authentication', detail: 'JWT / RBAC', status: 'offline', latency_ms: null },
+    { label: 'Memory System', detail: 'User memories', status: 'offline', latency_ms: null },
+    { label: 'RAG Engine', detail: 'Document retrieval', status: 'offline', latency_ms: null },
   ]
+}
+
+function normalizeSystemStatuses(statusPayload) {
+  if (!statusPayload || typeof statusPayload !== 'object') {
+    return buildFallbackSystemStatuses()
+  }
+
+  return systemStatusOrder.map((key) => {
+    const item = statusPayload[key]
+    if (!item) {
+      return buildFallbackSystemStatuses()[systemStatusOrder.indexOf(key)]
+    }
+
+    return {
+      label: item.label,
+      detail: item.detail,
+      status: item.status,
+      latency_ms: item.latency_ms,
+    }
+  })
+}
+
+function SystemStatusPanel({ query }) {
+  const statuses = query.isError ? buildFallbackSystemStatuses() : normalizeSystemStatuses(query.data)
+  const checkedAt = formatSystemCheckedAt(query.data?.checked_at)
 
   return (
     <Panel title="System Status" className="lg:col-span-3 xl:col-span-3">
+      {query.isLoading ? (
+        <div className="mb-4 rounded-[20px] border border-[#EDE9FE] bg-[#F8F3FF] px-4 py-3 text-sm font-semibold text-[#6B7280]">
+          Checking live system status...
+        </div>
+      ) : null}
+
+      {query.isError ? (
+        <div className="mb-4 rounded-[20px] border border-[#FEE2E2] bg-[#FFF7F7] px-4 py-3 text-sm font-semibold text-[#B91C1C]">
+          Unable to check system status
+        </div>
+      ) : null}
+
       <div className="space-y-3">
         {statuses.map((item) => (
           <div key={item.label} className="rounded-[20px] border border-[#EDE9FE] bg-[#F8F3FF] p-4">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="font-bold text-[#111827]">{item.label}</p>
-                <p className="mt-1 text-xs font-medium text-[#6B7280]">{item.detail}</p>
+                <p className="mt-1 text-xs font-medium text-[#6B7280]">
+                  {item.detail}
+                  {typeof item.latency_ms === 'number' ? ` · ${item.latency_ms} ms` : ''}
+                </p>
               </div>
-              <span className={`inline-flex items-center gap-2 text-sm font-bold ${item.online ? 'text-[#16A34A]' : 'text-[#EF4444]'}`}>
-                <span className={`h-2 w-2 rounded-full ${item.online ? 'bg-[#22C55E]' : 'bg-[#EF4444]'}`} />
-                {item.online ? 'Online' : 'Offline'}
-              </span>
+              {(() => {
+                const appearance = getSystemStatusAppearance(item.status)
+                return (
+                  <span className={`inline-flex items-center gap-2 text-sm font-bold ${appearance.textClassName}`}>
+                    <span className={`h-2 w-2 rounded-full ${appearance.dotClassName}`} />
+                    {appearance.label}
+                  </span>
+                )
+              })()}
             </div>
           </div>
         ))}
@@ -536,6 +620,12 @@ export function AdminDashboardPage() {
     queryKey: ['admin-recent-users'],
     queryFn: () => fetchRecentAdminUsers(50),
   })
+  const systemStatusQuery = useQuery({
+    queryKey: ['admin-system-status'],
+    queryFn: fetchAdminSystemStatus,
+    refetchInterval: 20000,
+    retry: 1,
+  })
 
   const summary = normalizeSummary(summaryQuery.data)
   const recentUsers = Array.isArray(recentUsersQuery.data) ? recentUsersQuery.data : []
@@ -610,7 +700,7 @@ export function AdminDashboardPage() {
           <>
             <UserDistributionPanel summary={summary} recentUsers={recentUsers} />
             <PlatformActivityPanel summary={summary} />
-            <SystemStatusPanel hasError={hasError} />
+            <SystemStatusPanel query={systemStatusQuery} />
           </>
         )}
       </section>

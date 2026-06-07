@@ -1,13 +1,24 @@
+from datetime import datetime, timezone
+import inspect
+import logging
+from time import perf_counter
 from typing import Any, Literal
 
 from beanie import PydanticObjectId
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr
 
-from app.models import Conversation, DocumentRecord, Message, User
+from app.models import Conversation, DocumentRecord, Memory, Message, User
 from app.routers.auth import require_admin
+from app.services.rag import get_rag_service
 
 router = APIRouter(dependencies=[Depends(require_admin)])
+logger = logging.getLogger(__name__)
+SERVICE_STATUS_ONLINE = "online"
+SERVICE_STATUS_DEGRADED = "degraded"
+SERVICE_STATUS_OFFLINE = "offline"
+DEGRADED_LATENCY_MS = 250.0
+AUTH_DEGRADED_LATENCY_MS = 150.0
 
 
 class AdminStatsResponse(BaseModel):
@@ -34,6 +45,22 @@ class AdminDeleteUserResponse(BaseModel):
     message: str
 
 
+class AdminServiceStatusResponse(BaseModel):
+    status: Literal["online", "degraded", "offline"]
+    label: str
+    detail: str
+    latency_ms: int | None = None
+
+
+class AdminSystemStatusResponse(BaseModel):
+    backend_api: AdminServiceStatusResponse
+    mongodb: AdminServiceStatusResponse
+    authentication: AdminServiceStatusResponse
+    memory_system: AdminServiceStatusResponse
+    rag_engine: AdminServiceStatusResponse
+    checked_at: datetime
+
+
 def _normalize_user_role(raw_role: Any) -> Literal["user", "admin"]:
     return raw_role if raw_role in {"user", "admin"} else "user"
 
@@ -49,6 +76,104 @@ async def _get_user_or_404(user_id: str) -> User:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
 
     return user
+
+
+async def _resolve_maybe_awaitable(value: Any) -> Any:
+    if inspect.isawaitable(value):
+        return await value
+    return value
+
+
+def _status_from_latency(latency_ms: float, degraded_threshold_ms: float = DEGRADED_LATENCY_MS) -> Literal["online", "degraded"]:
+    return SERVICE_STATUS_DEGRADED if latency_ms > degraded_threshold_ms else SERVICE_STATUS_ONLINE
+
+
+def _build_status(
+    *,
+    label: str,
+    detail: str,
+    status_value: Literal["online", "degraded", "offline"],
+    latency_ms: float | None = None,
+) -> AdminServiceStatusResponse:
+    normalized_latency = int(round(latency_ms)) if latency_ms is not None else None
+    return AdminServiceStatusResponse(
+        status=status_value,
+        label=label,
+        detail=detail,
+        latency_ms=normalized_latency,
+    )
+
+
+async def _check_mongodb_status() -> AdminServiceStatusResponse:
+    started_at = perf_counter()
+    try:
+        collection = User.get_pymongo_collection()
+        database = getattr(collection, "database", None)
+        if database is None:
+            raise RuntimeError("MongoDB database handle unavailable")
+        await _resolve_maybe_awaitable(database.command("ping"))
+        latency_ms = (perf_counter() - started_at) * 1000
+        return _build_status(
+            label="MongoDB",
+            detail="Data layer",
+            status_value=_status_from_latency(latency_ms),
+            latency_ms=latency_ms,
+        )
+    except Exception as exc:
+        logger.warning("Admin system status MongoDB check failed: %s", exc)
+        return _build_status(
+            label="MongoDB",
+            detail="Data layer",
+            status_value=SERVICE_STATUS_OFFLINE,
+        )
+
+
+async def _check_memory_status() -> AdminServiceStatusResponse:
+    started_at = perf_counter()
+    try:
+        await _resolve_maybe_awaitable(Memory.find_all().count())
+        latency_ms = (perf_counter() - started_at) * 1000
+        return _build_status(
+            label="Memory System",
+            detail="User memories",
+            status_value=_status_from_latency(latency_ms),
+            latency_ms=latency_ms,
+        )
+    except Exception as exc:
+        logger.warning("Admin system status Memory check failed: %s", exc)
+        return _build_status(
+            label="Memory System",
+            detail="User memories",
+            status_value=SERVICE_STATUS_OFFLINE,
+        )
+
+
+async def _check_rag_status() -> AdminServiceStatusResponse:
+    started_at = perf_counter()
+    try:
+        rag_service = get_rag_service()
+        collection = getattr(rag_service, "_collection", None)
+        if collection is None:
+            raise RuntimeError("RAG collection unavailable")
+
+        count_method = getattr(collection, "count", None)
+        if callable(count_method):
+            await _resolve_maybe_awaitable(count_method())
+
+        latency_ms = (perf_counter() - started_at) * 1000
+        return _build_status(
+            label="RAG Engine",
+            detail="Document retrieval",
+            status_value=_status_from_latency(latency_ms),
+            latency_ms=latency_ms,
+        )
+    except Exception as exc:
+        logger.warning("Admin system status RAG check failed: %s", exc)
+        return _build_status(
+            label="RAG Engine",
+            detail="Document retrieval",
+            status_value=SERVICE_STATUS_OFFLINE,
+        )
 
 
 @router.get("/stats", response_model=AdminStatsResponse)
@@ -89,6 +214,43 @@ async def list_users() -> list[AdminUserResponse]:
         )
 
     return users
+
+
+@router.get("/system/status", response_model=AdminSystemStatusResponse)
+async def get_system_status(current_user: User = Depends(require_admin)) -> AdminSystemStatusResponse:
+    endpoint_started_at = perf_counter()
+    checked_at = datetime.now(timezone.utc)
+
+    mongodb_status = await _check_mongodb_status()
+    memory_status = await _check_memory_status()
+    rag_status = await _check_rag_status()
+
+    auth_latency_ms = (perf_counter() - endpoint_started_at) * 1000
+    auth_status_value = _status_from_latency(auth_latency_ms, degraded_threshold_ms=AUTH_DEGRADED_LATENCY_MS)
+    if not getattr(current_user, "email", None) or getattr(current_user, "role", None) != "admin":
+        auth_status_value = SERVICE_STATUS_DEGRADED
+
+    total_latency_ms = (perf_counter() - endpoint_started_at) * 1000
+    backend_status_value = _status_from_latency(total_latency_ms)
+
+    return AdminSystemStatusResponse(
+        backend_api=_build_status(
+            label="Backend API",
+            detail="Admin endpoints",
+            status_value=backend_status_value,
+            latency_ms=total_latency_ms,
+        ),
+        mongodb=mongodb_status,
+        authentication=_build_status(
+            label="Authentication",
+            detail="JWT / RBAC",
+            status_value=auth_status_value,
+            latency_ms=auth_latency_ms,
+        ),
+        memory_system=memory_status,
+        rag_engine=rag_status,
+        checked_at=checked_at,
+    )
 
 
 @router.patch("/users/{user_id}/disable", response_model=AdminUserStatusResponse)
