@@ -1,9 +1,17 @@
 import svgPaths from "./svg-2l2vas9gx6";
 import imgFrame60 from "./ff92a374941080a871bd21ac04f5c5fac1f0dd7b.png";
 
-function MessageDot({ path, delay = 0, duration = 3.2, r = 2.6 }) {
-  const begin = typeof delay === "number" ? `${delay}s` : delay;
+type MessageDotProps = {
+  path: string;
+  delay?: number;
+  duration?: number;
+  r?: number;
+};
 
+function MessageDot({ path, delay = 0, duration = 3.2, r = 2.6 }: MessageDotProps) {
+  const begin = `${delay}s`;
+
+  // Reuse the same animated dot so the Figma-style flow lines stay easy to follow.
   return (
     <circle className="figma-flow-dot" r={r}>
       <animateMotion dur={`${duration}s`} begin={begin} repeatCount="indefinite" path={path} />
@@ -205,16 +213,16 @@ function Frame12() {
             <path d={svgPaths.p375593f0} fill="var(--stroke-0, #518BFE)" id="Vector 13" />
             <path d={svgPaths.p2b0a5400} fill="var(--stroke-0, #518BFE)" id="Vector 14" />
             <path d={svgPaths.peb3300} fill="var(--stroke-0, #518BFE)" id="Vector 15" />
-            <MessageDot path="M5 71 H18 C37 71 51 56 51 38 C51 20 66 5 98 5" delay="0s" />
-            <MessageDot path="M5 71 H18 C37 71 51 56 51 38 C51 20 66 5 98 5" delay="1.6s" />
-            <MessageDot path="M5 71 H15 C35 71 51 88 51 107 V153 C51 172 67 189 98 189" delay="0.45s" />
-            <MessageDot path="M5 71 H15 C35 71 51 88 51 107 V153 C51 172 67 189 98 189" delay="2.05s" />
-            <MessageDot path="M5 251 H20 C38 251 51 238 51 220 C51 203 66 189 98 189" delay="0.9s" />
-            <MessageDot path="M5 251 H20 C38 251 51 238 51 220 C51 203 66 189 98 189" delay="2.5s" />
-            <MessageDot path="M5 251 H15 C35 251 51 267 51 287 V316 C51 335 67 352 98 352" delay="1.35s" />
-            <MessageDot path="M5 251 H15 C35 251 51 267 51 287 V316 C51 335 67 352 98 352" delay="2.95s" />
-            <MessageDot path="M5 424 H15 C35 424 51 407 51 388 C51 368 67 352 98 352" delay="1.8s" />
-            <MessageDot path="M5 424 H15 C35 424 51 407 51 388 C51 368 67 352 98 352" delay="3.4s" />
+            <MessageDot path="M5 71 H18 C37 71 51 56 51 38 C51 20 66 5 98 5" delay={0} />
+            <MessageDot path="M5 71 H18 C37 71 51 56 51 38 C51 20 66 5 98 5" delay={1.6} />
+            <MessageDot path="M5 71 H15 C35 71 51 88 51 107 V153 C51 172 67 189 98 189" delay={0.45} />
+            <MessageDot path="M5 71 H15 C35 71 51 88 51 107 V153 C51 172 67 189 98 189" delay={2.05} />
+            <MessageDot path="M5 251 H20 C38 251 51 238 51 220 C51 203 66 189 98 189" delay={0.9} />
+            <MessageDot path="M5 251 H20 C38 251 51 238 51 220 C51 203 66 189 98 189" delay={2.5} />
+            <MessageDot path="M5 251 H15 C35 251 51 267 51 287 V316 C51 335 67 352 98 352" delay={1.35} />
+            <MessageDot path="M5 251 H15 C35 251 51 267 51 287 V316 C51 335 67 352 98 352" delay={2.95} />
+            <MessageDot path="M5 424 H15 C35 424 51 407 51 388 C51 368 67 352 98 352" delay={1.8} />
+            <MessageDot path="M5 424 H15 C35 424 51 407 51 388 C51 368 67 352 98 352" delay={3.4} />
           </g>
         </svg>
       </div>
@@ -329,12 +337,12 @@ function Frame13() {
           <path d={svgPaths.p3dc8b900} fill="var(--stroke-0, #518BFE)" id="Vector 6" />
           <path d={svgPaths.p2cbf3c80} fill="var(--stroke-0, #518BFE)" id="Vector 7" />
           <path d={svgPaths.p1a643b00} fill="var(--stroke-0, #518BFE)" id="Vector 8" />
-          <MessageDot path="M0 27 H86" delay="0.2s" duration={2.4} r={2.4} />
-          <MessageDot path="M0 27 H86" delay="1.4s" duration={2.4} r={2.4} />
-          <MessageDot path="M0 198 H86" delay="0.75s" duration={2.4} r={2.4} />
-          <MessageDot path="M0 198 H86" delay="1.95s" duration={2.4} r={2.4} />
-          <MessageDot path="M0 369 H86" delay="1.3s" duration={2.4} r={2.4} />
-          <MessageDot path="M0 369 H86" delay="2.5s" duration={2.4} r={2.4} />
+          <MessageDot path="M0 27 H86" delay={0.2} duration={2.4} r={2.4} />
+          <MessageDot path="M0 27 H86" delay={1.4} duration={2.4} r={2.4} />
+          <MessageDot path="M0 198 H86" delay={0.75} duration={2.4} r={2.4} />
+          <MessageDot path="M0 198 H86" delay={1.95} duration={2.4} r={2.4} />
+          <MessageDot path="M0 369 H86" delay={1.3} duration={2.4} r={2.4} />
+          <MessageDot path="M0 369 H86" delay={2.5} duration={2.4} r={2.4} />
         </g>
       </svg>
     </div>
@@ -568,12 +576,12 @@ function Frame14() {
               </g>
             </g>
             <path d={svgPaths.p3afea600} id="Vector 17" stroke="var(--stroke-0, #518BFE)" strokeWidth="1.88552" />
-            <MessageDot path="M0 1 H24 C32 1 39 7 39 15 V179 H93" delay="0.4s" duration={3} />
-            <MessageDot path="M0 1 H24 C32 1 39 7 39 15 V179 H93" delay="1.9s" duration={3} />
-            <MessageDot path="M0 179 H93" delay="1s" duration={2.2} />
-            <MessageDot path="M0 179 H93" delay="2.1s" duration={2.2} />
-            <MessageDot path="M0 357 H24 C32 357 39 350 39 342 V179 H93" delay="1.6s" duration={3} />
-            <MessageDot path="M0 357 H24 C32 357 39 350 39 342 V179 H93" delay="3.1s" duration={3} />
+            <MessageDot path="M0 1 H24 C32 1 39 7 39 15 V179 H93" delay={0.4} duration={3} />
+            <MessageDot path="M0 1 H24 C32 1 39 7 39 15 V179 H93" delay={1.9} duration={3} />
+            <MessageDot path="M0 179 H93" delay={1} duration={2.2} />
+            <MessageDot path="M0 179 H93" delay={2.1} duration={2.2} />
+            <MessageDot path="M0 357 H24 C32 357 39 350 39 342 V179 H93" delay={1.6} duration={3} />
+            <MessageDot path="M0 357 H24 C32 357 39 350 39 342 V179 H93" delay={3.1} duration={3} />
           </g>
         </svg>
       </div>

@@ -41,8 +41,31 @@ def test_identity_extraction():
     assert memory.importance_score == 1.0
 
 
+@pytest.mark.parametrize(
+    ("message", "expected_name"),
+    [
+        ("im sam", "Sam"),
+        ("i'm sam", "Sam"),
+        ("i am sam", "Sam"),
+        ("call me sam", "Sam"),
+        ("this is sam", "Sam"),
+        ("myself sam", "Sam"),
+    ],
+)
+def test_informal_identity_extraction(message, expected_name):
+    memory = _single_memory(message)
+    assert memory.content == f"User name is {expected_name}"
+    assert memory.memory_type == "identity"
+    assert memory.importance_score == 1.0
+
+
 def test_identity_question_does_not_create_name_memory():
     assert extract_memories_from_message("Do you know my name is Gramy?") == []
+
+
+@pytest.mark.parametrize("message", ["im sad", "im frustrated", "im angry", "im stressed", "im tired", "im debugging"])
+def test_informal_identity_false_positives_do_not_create_name_memory(message):
+    assert extract_memories_from_message(message) == []
 
 
 def test_preference_extraction():
@@ -190,6 +213,45 @@ def test_low_value_messages_do_not_create_memories(message):
     assert extract_memories_from_message(message) == []
 
 
+def test_project_issue_extraction_backend_failure():
+    memory = _single_memory("i am frustrated because my backend is failing")
+    assert memory.content == "Active: User is debugging a backend issue in Dhiti."
+    assert memory.memory_type == "project_issue"
+    assert memory.importance_score == 0.88
+
+
+def test_project_issue_extraction_mongodb_connection():
+    memory = _single_memory("mongodb is not connecting")
+    assert memory.content == "Active: User is debugging a MongoDB connection issue in Dhiti."
+    assert memory.memory_type == "project_issue"
+    assert memory.importance_score == 0.88
+
+
+def test_project_issue_extraction_resolved_issue():
+    memory = _single_memory("my backend problem is solved")
+    assert memory.content == "Resolved: User's backend issue in Dhiti was solved."
+    assert memory.memory_type == "project_issue"
+    assert memory.importance_score == 0.88
+
+
+def test_project_issue_extraction_generic_resolution():
+    memory = _single_memory("the issue is fixed")
+    assert memory.content == "Resolved: User's project issue in Dhiti was fixed."
+    assert memory.memory_type == "project_issue"
+    assert memory.importance_score == 0.88
+
+
+def test_negated_resolution_stays_active_issue():
+    memory = _single_memory("my backend problem is not solved")
+    assert memory.content == "Active: User is debugging a backend issue in Dhiti."
+    assert memory.memory_type == "project_issue"
+    assert memory.importance_score == 0.88
+
+
+def test_temporary_emotion_only_message_does_not_create_project_issue_memory():
+    assert extract_memories_from_message("i am frustrated") == []
+
+
 class _FakeMemory:
     records = []
     legacy_records = []
@@ -333,15 +395,15 @@ def test_repair_memory_classification(monkeypatch):
 def test_prompt_memory_injection_uses_structured_memory_content():
     memory = SimpleNamespace(content="User likes Python", memory_type="preference")
     facts = chat_router._build_known_user_facts([memory])
-    prompt = chat_router._build_completion_prompt(
+    messages = chat_router._build_chat_messages(
         history=[],
         retrieved_context=[],
         current_message="What programming language do I like?",
         known_user_facts=facts,
     )
+    memory_message = next(message for message in messages if "<user_memory>" in message["content"])
 
-    assert "User Memory:" in prompt
-    assert "- User likes Python" in prompt
+    assert "- User likes Python" in memory_message["content"]
 
 
 def test_name_recall_uses_structured_identity_memory():

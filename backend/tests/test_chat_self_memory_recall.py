@@ -5,6 +5,8 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
@@ -38,6 +40,9 @@ class _MockConversation:
 
 
 class _MockMessageQuery:
+    def __init__(self, records=None):
+        self.records = records or []
+
     def sort(self, *_args):
         return self
 
@@ -45,26 +50,42 @@ class _MockMessageQuery:
         return self
 
     async def to_list(self):
-        return []
+        return list(self.records)
+
+    async def count(self):
+        return len(self.records)
 
 
 class _MockMessage:
     inserted = []
+    records = []
 
     def __init__(self, **kwargs):
         self.__dict__.update(kwargs)
         self.timestamp = kwargs.get("timestamp", datetime.utcnow())
 
     @classmethod
-    def find(cls, *_args, **_kwargs):
-        return _MockMessageQuery()
+    def find(cls, query=None, **_kwargs):
+        if not query:
+            return _MockMessageQuery(list(cls.records))
+
+        filtered = []
+        for record in cls.records:
+            matches = True
+            for key, value in query.items():
+                if getattr(record, key, None) != value:
+                    matches = False
+                    break
+            if matches:
+                filtered.append(record)
+        return _MockMessageQuery(filtered)
 
     async def insert(self):
         type(self).inserted.append(self)
 
 
 class _FailingOllamaService:
-    async def generate_with_diagnostics(self, _prompt):
+    async def chat_with_diagnostics(self, _messages):
         raise AssertionError("Self-memory recall shortcuts should not call Ollama.")
 
 
@@ -79,8 +100,9 @@ def _memory(content, memory_type):
     )
 
 
-def _run_chat(monkeypatch, message, memories_by_type):
+def _run_chat(monkeypatch, message, memories_by_type, history=None):
     _MockMessage.inserted = []
+    _MockMessage.records = list(history or [])
 
     async def _noop_extract(*_args, **_kwargs):
         return []
@@ -91,11 +113,19 @@ def _run_chat(monkeypatch, message, memories_by_type):
     async def _load_by_type(_user_id, memory_type):
         return memories_by_type.get(memory_type, [])
 
+    async def _load_identity_summary_memories(_user_id):
+        ordered_types = ("identity", "education", "occupation", "goal", "preference")
+        memories = []
+        for memory_type in ordered_types:
+            memories.extend(memories_by_type.get(memory_type, []))
+        return memories[:5]
+
     monkeypatch.setattr(chat_router, "Conversation", _MockConversation)
     monkeypatch.setattr(chat_router, "Message", _MockMessage)
     monkeypatch.setattr(chat_router, "extract_and_store_memories", _noop_extract)
     monkeypatch.setattr(chat_router, "_load_user_memories", _no_semantic_memories)
     monkeypatch.setattr(chat_router, "_load_user_memories_by_type", _load_by_type)
+    monkeypatch.setattr(chat_router, "_load_identity_summary_memories", _load_identity_summary_memories)
     monkeypatch.setattr(chat_router, "OllamaService", _FailingOllamaService)
     monkeypatch.setattr(chat_router, "chat_complete_rate_limiter", InMemoryRateLimiter(now_provider=lambda: 1000.0))
     monkeypatch.setattr(chat_router.settings, "max_message_length", 4000)
@@ -168,9 +198,113 @@ def test_favorite_programming_language_question_uses_stored_memory(monkeypatch):
 
 
 def test_dhiti_capability_question_returns_product_answer(monkeypatch):
-    response = _run_chat(monkeypatch, "What does Dhiti do?", {})
+    response = _run_chat(monkeypatch, "tell me about your features", {})
 
-    assert "AI document and knowledge assistant" in response.response
+    assert "I can help you" in response.response
     assert "Document Mode" in response.response
     assert "conversation history" in response.response
-    assert "memory" in response.response
+    assert "remembered context" in response.response
+    assert "Assistant:" not in response.response
+    assert "Current User Message" not in response.response
+
+
+def test_name_introduction_gets_natural_acknowledgement(monkeypatch):
+    response = _run_chat(monkeypatch, "my name is Vertex", {})
+
+    assert response.response == "Got it, Vertex."
+
+
+def test_preference_share_gets_brief_natural_acknowledgement(monkeypatch):
+    response = _run_chat(monkeypatch, "I like Python", {})
+
+    assert response.response == "Got it - I'll remember that you like Python."
+
+
+def test_who_am_i_uses_identity_summary_not_name_only(monkeypatch):
+    response = _run_chat(
+        monkeypatch,
+        "who am i?",
+        {"identity": [_memory("User name is Vertex", "identity")]},
+    )
+
+    assert "You're Vertex" in response.response or "You’re Vertex" in response.response
+    assert response.response != "Your name is Vertex."
+    assert "Assistant:" not in response.response
+    assert "Current User Message" not in response.response
+
+
+def test_what_is_my_name_keeps_name_only_behavior(monkeypatch):
+    response = _run_chat(
+        monkeypatch,
+        "what is my name?",
+        {"identity": [_memory("User name is Vertex", "identity")]},
+    )
+
+    assert response.response == "Your name is Vertex."
+
+
+@pytest.mark.parametrize("message", ["im sam", "i'm sam", "i am sam", "call me sam"])
+def test_informal_name_introduction_gets_natural_acknowledgement(monkeypatch, message):
+    response = _run_chat(monkeypatch, message, {})
+
+    assert response.response == "Got it, Sam."
+
+
+def test_what_is_my_name_dhiti_recalls_identity_memory(monkeypatch):
+    response = _run_chat(
+        monkeypatch,
+        "what is my name dhiti",
+        {"identity": [_memory("User name is Sam", "identity")]},
+    )
+
+    assert response.response == "Your name is Sam."
+
+
+def test_name_query_falls_back_to_recent_history_when_memory_missing(monkeypatch):
+    recent_history = [
+        SimpleNamespace(
+            conversation_id=CONVERSATION_ID,
+            user_id=USER_ID,
+            role="user",
+            content="im sam",
+            emotion="neutral",
+            timestamp=datetime.utcnow(),
+        )
+    ]
+
+    response = _run_chat(monkeypatch, "what is my name dhiti", {}, history=recent_history)
+
+    assert response.response == "Your name is Sam."
+
+
+def test_who_am_i_includes_extra_relevant_fact_when_available(monkeypatch):
+    response = _run_chat(
+        monkeypatch,
+        "who am i?",
+        {
+            "identity": [_memory("User name is Vertex", "identity")],
+            "goal": [_memory("User wants to become a machine learning engineer", "goal")],
+            "preference": [_memory("User likes Python", "preference")],
+        },
+    )
+
+    assert "You're Vertex" in response.response or "You’re Vertex" in response.response
+    assert (
+        "you want to become a machine learning engineer" in response.response.lower()
+        or "you like python" in response.response.lower()
+    )
+    assert "identity" not in response.response.lower()
+    assert "preference" not in response.response.lower()
+    assert "memory context" not in response.response.lower()
+
+
+def test_who_am_i_with_no_memories_invites_user_to_share(monkeypatch):
+    response = _run_chat(monkeypatch, "who am i?", {})
+
+    assert "I don't know much about you yet" in response.response
+    assert "tell me your name, goals, studies, or preferences" in response.response
+
+
+def test_response_cleanup_removes_leaked_prompt_prefixes():
+    assert chat_router._clean_generated_response("Assistant: Hello there.") == "Hello there."
+    assert chat_router._clean_generated_response("Current User Message: Assistant: Hello there.") == "Hello there."

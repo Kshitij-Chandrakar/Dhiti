@@ -85,11 +85,11 @@ function Toast({ message, tone }) {
 
   const toneClass =
     tone === 'error'
-      ? 'border-[#f4bfd0] bg-[#fff7fb] text-[#9b365d]'
-      : 'border-[#e4d9f7] bg-white text-[#4f4265]'
+      ? 'border-[#ead9d4] bg-[#fff7f5] text-[#a45454]'
+      : 'border-[#d7e1f4] bg-white text-[#3559d8]'
 
   return (
-    <div className={`fixed bottom-5 right-5 z-50 rounded-2xl border px-4 py-3 text-sm font-semibold shadow-[0_18px_40px_-24px_rgba(48,35,66,0.38)] ${toneClass}`}>
+    <div className={`fixed bottom-5 right-5 z-50 rounded-2xl border px-4 py-3 text-sm font-semibold shadow-[0_18px_40px_-30px_rgba(22,28,38,0.22)] ${toneClass}`}>
       {message}
     </div>
   )
@@ -104,14 +104,14 @@ function MemoryModal({ mode, form, isSaving, onClose, onSubmit, onChange }) {
   const submitLabel = mode === 'edit' ? 'Save Changes' : 'Add Memory'
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#241538]/22 px-4 backdrop-blur-[3px]">
-      <div className="w-full max-w-[520px] rounded-[1.5rem] border border-[#eee8f3] bg-white p-5 shadow-[0_24px_60px_-28px_rgba(39,25,58,0.4)]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1f2937]/14 px-4 backdrop-blur-[3px]">
+      <div className="w-full max-w-[520px] rounded-[1.5rem] border border-[#e6e0d6] bg-[#fffdfa] p-5 shadow-[0_24px_52px_-34px_rgba(22,28,38,0.22)]">
         <div className="flex items-center justify-between gap-4">
-          <h2 className="font-display text-xl font-semibold tracking-tight text-[#30263d]">{title}</h2>
+          <h2 className="text-xl font-semibold tracking-tight text-[#16202d]" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>{title}</h2>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#eee8f3] text-[#7d7289] transition hover:bg-[#fbf9ff]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#e6e0d6] text-[#6b7786] transition hover:bg-[#f8fafc]"
             aria-label="Close memory modal"
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -120,11 +120,11 @@ function MemoryModal({ mode, form, isSaving, onClose, onSubmit, onChange }) {
 
         <form className="mt-5 space-y-4" onSubmit={onSubmit}>
           <label className="block">
-            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#8c7aa5]">Category</span>
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#8a95a3]">Category</span>
             <select
               value={form.memory_type}
               onChange={(event) => onChange({ memory_type: event.target.value })}
-              className="mt-2 w-full rounded-2xl border border-[#e6dcf4] bg-white px-3 py-3 text-sm font-medium text-[#3d3151] outline-none transition focus:border-[#b99aec] focus:ring-4 focus:ring-[#8B5CF6]/12"
+              className="mt-2 w-full rounded-2xl border border-[#e6e0d6] bg-white px-3 py-3 text-sm font-medium text-[#253042] outline-none transition focus:border-[#bfd0f4] focus:ring-4 focus:ring-[#3559d8]/12"
             >
               {CATEGORY_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -135,18 +135,18 @@ function MemoryModal({ mode, form, isSaving, onClose, onSubmit, onChange }) {
           </label>
 
           <label className="block">
-            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#8c7aa5]">Memory Content</span>
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#8a95a3]">Memory Content</span>
             <textarea
               value={form.content}
               onChange={(event) => onChange({ content: event.target.value })}
               rows={4}
-              className="mt-2 w-full resize-none rounded-2xl border border-[#e6dcf4] bg-white px-3 py-3 text-sm font-medium leading-6 text-[#3d3151] outline-none transition focus:border-[#b99aec] focus:ring-4 focus:ring-[#8B5CF6]/12"
+              className="mt-2 w-full resize-none rounded-2xl border border-[#e6e0d6] bg-white px-3 py-3 text-sm font-medium leading-6 text-[#253042] outline-none transition focus:border-[#bfd0f4] focus:ring-4 focus:ring-[#3559d8]/12"
               required
             />
           </label>
 
           <label className="block">
-            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#8c7aa5]">Importance Score</span>
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#8a95a3]">Importance Score</span>
             <input
               type="number"
               min="0"
@@ -154,7 +154,7 @@ function MemoryModal({ mode, form, isSaving, onClose, onSubmit, onChange }) {
               step="0.05"
               value={form.importance_score}
               onChange={(event) => onChange({ importance_score: Number(event.target.value) })}
-              className="mt-2 w-full rounded-2xl border border-[#e6dcf4] bg-white px-3 py-3 text-sm font-medium text-[#3d3151] outline-none transition focus:border-[#b99aec] focus:ring-4 focus:ring-[#8B5CF6]/12"
+              className="mt-2 w-full rounded-2xl border border-[#e6e0d6] bg-white px-3 py-3 text-sm font-medium text-[#253042] outline-none transition focus:border-[#bfd0f4] focus:ring-4 focus:ring-[#3559d8]/12"
               required
             />
           </label>
@@ -164,14 +164,14 @@ function MemoryModal({ mode, form, isSaving, onClose, onSubmit, onChange }) {
               type="button"
               onClick={onClose}
               disabled={isSaving}
-              className="rounded-xl border border-[#e9e3ef] bg-white px-4 py-2.5 text-sm font-semibold text-[#6d6478] transition hover:border-[#d9c8f3] hover:bg-[#fbf9ff] disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-xl border border-[#e6e0d6] bg-white px-4 py-2.5 text-sm font-semibold text-[#667281] transition hover:border-[#d7e1f4] hover:bg-[#f8fafc] disabled:cursor-not-allowed disabled:opacity-60"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#201b25] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#2c2534] disabled:cursor-not-allowed disabled:opacity-70"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#3559d8] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#2848b8] disabled:cursor-not-allowed disabled:opacity-70"
             >
               <Pencil className="h-4 w-4" aria-hidden="true" />
               {isSaving ? 'Saving...' : submitLabel}
@@ -189,11 +189,11 @@ function DeleteModal({ memory, isDeleting, onClose, onConfirm }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#241538]/22 px-4 backdrop-blur-[3px]">
-      <div className="w-full max-w-[420px] rounded-[1.5rem] border border-[#eee8f3] bg-white p-6 shadow-[0_24px_60px_-28px_rgba(39,25,58,0.4)]">
-        <h2 className="font-display text-xl font-semibold tracking-tight text-[#30263d]">Delete this memory?</h2>
-        <p className="mt-2 text-sm leading-6 text-[#847b8e]">This action cannot be undone.</p>
-        <div className="mt-4 rounded-2xl border border-[#f0e8f8] bg-[#fbf9ff] px-3 py-3 text-sm font-medium text-[#4b3b61]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1f2937]/14 px-4 backdrop-blur-[3px]">
+      <div className="w-full max-w-[420px] rounded-[1.5rem] border border-[#e6e0d6] bg-[#fffdfa] p-6 shadow-[0_24px_52px_-34px_rgba(22,28,38,0.22)]">
+        <h2 className="text-xl font-semibold tracking-tight text-[#16202d]" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>Delete this memory?</h2>
+        <p className="mt-2 text-sm leading-6 text-[#667281]">This action cannot be undone.</p>
+        <div className="mt-4 rounded-2xl border border-[#ece4dd] bg-[#fbfaf7] px-3 py-3 text-sm font-medium text-[#4f5d6c]">
           {memory.content}
         </div>
         <div className="mt-6 flex items-center justify-end gap-3">
@@ -201,7 +201,7 @@ function DeleteModal({ memory, isDeleting, onClose, onConfirm }) {
             type="button"
             onClick={onClose}
             disabled={isDeleting}
-            className="rounded-xl border border-[#e9e3ef] bg-white px-4 py-2.5 text-sm font-semibold text-[#6d6478] transition hover:border-[#d9c8f3] hover:bg-[#fbf9ff] disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-xl border border-[#e6e0d6] bg-white px-4 py-2.5 text-sm font-semibold text-[#667281] transition hover:border-[#d7e1f4] hover:bg-[#f8fafc] disabled:cursor-not-allowed disabled:opacity-60"
           >
             Cancel
           </button>
@@ -209,7 +209,7 @@ function DeleteModal({ memory, isDeleting, onClose, onConfirm }) {
             type="button"
             onClick={onConfirm}
             disabled={isDeleting}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#8c3458] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#762b4a] disabled:cursor-not-allowed disabled:opacity-70"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#b86a6a] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#a45454] disabled:cursor-not-allowed disabled:opacity-70"
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
             {isDeleting ? 'Deleting...' : 'Delete'}
@@ -237,8 +237,8 @@ function SettingsTabs() {
           className={({ isActive }) =>
             `rounded-2xl border px-4 py-2 text-sm font-semibold transition ${
               isActive
-                ? 'border-[#d9c8f3] bg-[#f8f3ff] text-[#5f3e9c]'
-                : 'border-[#eee8f3] bg-white text-[#6f6579] hover:border-[#ddcbf7] hover:bg-[#fbf9ff]'
+                ? 'border-[#d7e1f4] bg-[#eef3ff] text-[#3559d8]'
+                : 'border-[#e6e0d6] bg-white text-[#667281] hover:border-[#d7e1f4] hover:bg-[#f8fafc]'
             }`
           }
         >
@@ -251,12 +251,12 @@ function SettingsTabs() {
 
 function PlaceholderSettings({ title, subtitle }) {
   return (
-    <section className="rounded-3xl border border-[#e9ddff] bg-white/85 p-5 shadow-sm">
+    <section className="rounded-3xl border border-[#e6e0d6] bg-[#fffdfa] p-5 shadow-[0_18px_40px_-34px_rgba(22,28,38,0.18)]">
       <SettingsTabs />
-      <div className="mt-6 rounded-2xl border border-[#eee8f3] bg-[#fbf9ff] p-5">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#8f74c8]">Workspace Settings</p>
-        <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink-900">{title}</h2>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-[#74658f]">{subtitle}</p>
+      <div className="mt-6 rounded-2xl border border-[#ece7de] bg-[#fbfaf7] p-5">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#8a95a3]">Workspace Settings</p>
+        <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[#16202d]" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>{title}</h2>
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-[#667281]">{subtitle}</p>
       </div>
     </section>
   )
@@ -264,13 +264,13 @@ function PlaceholderSettings({ title, subtitle }) {
 
 function OverviewCard({ label, value, icon: Icon }) {
   return (
-    <article className="rounded-2xl border border-[#eadfff] bg-white p-4 shadow-sm">
+    <article className="rounded-2xl border border-[#e6e0d6] bg-[#fffdfa] p-4 shadow-[0_16px_34px_-30px_rgba(22,28,38,0.16)]">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#9a88b6]">{label}</p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-[#332942]">{value}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#8a95a3]">{label}</p>
+          <p className="mt-2 text-2xl font-semibold tracking-tight text-[#16202d]">{value}</p>
         </div>
-        <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[#f7f1ff] text-[#6d45b4]">
+        <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[#eef3ff] text-[#3559d8]">
           <Icon className="h-5 w-5" aria-hidden="true" />
         </span>
       </div>
@@ -283,12 +283,12 @@ function MemorySkeleton() {
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {Array.from({ length: 5 }).map((_, index) => (
-          <div key={`memory-stat-loading-${index + 1}`} className="h-28 animate-pulse rounded-2xl bg-[#f4edff]" />
+          <div key={`memory-stat-loading-${index + 1}`} className="h-28 animate-pulse rounded-2xl border border-[#ebe5da] bg-[#fffdfa]" />
         ))}
       </div>
-      <div className="space-y-2 rounded-2xl border border-[#eee8f3] bg-white p-3">
+      <div className="space-y-2 rounded-2xl border border-[#e6e0d6] bg-[#fffdfa] p-3">
         {Array.from({ length: 5 }).map((_, index) => (
-          <div key={`memory-row-loading-${index + 1}`} className="h-14 animate-pulse rounded-xl bg-[#f7f1ff]" />
+          <div key={`memory-row-loading-${index + 1}`} className="h-14 animate-pulse rounded-xl bg-[#f7f8fa]" />
         ))}
       </div>
     </div>
@@ -297,18 +297,18 @@ function MemorySkeleton() {
 
 function EmptyState({ onAdd }) {
   return (
-    <div className="rounded-2xl border border-dashed border-[#dbc8ff] bg-[#fbf8ff] px-4 py-10 text-center">
-      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-white text-[#7a54bf] shadow-sm">
+    <div className="rounded-2xl border border-dashed border-[#d7e1f4] bg-[#fbfaf7] px-4 py-10 text-center">
+      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-white text-[#3559d8] shadow-[0_14px_28px_-24px_rgba(22,28,38,0.18)]">
         <Brain className="h-8 w-8" aria-hidden="true" />
       </div>
-      <h3 className="mt-4 font-display text-xl font-semibold tracking-tight text-[#342946]">No memories yet</h3>
-      <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#75658f]">
+      <h3 className="mt-4 text-xl font-semibold tracking-tight text-[#16202d]" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>No memories yet</h3>
+      <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#667281]">
         Dhiti will automatically remember important details from your conversations.
       </p>
       <button
         type="button"
         onClick={onAdd}
-        className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#201b25] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#2c2534]"
+        className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#3559d8] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#2848b8]"
       >
         <Plus className="h-4 w-4" aria-hidden="true" />
         Add Memory
@@ -323,7 +323,7 @@ function MemoryActions({ memory, onEdit, onDelete }) {
       <button
         type="button"
         onClick={() => onEdit(memory)}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#e4d8f4] bg-white text-[#6d4fac] transition hover:bg-[#f8f3ff]"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#d7e1f4] bg-white text-[#3559d8] transition hover:bg-[#eef3ff]"
         aria-label={`Edit memory ${memory.content}`}
       >
         <Pencil className="h-4 w-4" aria-hidden="true" />
@@ -331,7 +331,7 @@ function MemoryActions({ memory, onEdit, onDelete }) {
       <button
         type="button"
         onClick={() => onDelete(memory)}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#f3c6d7] bg-[#fff8fb] text-[#9b365d] transition hover:bg-white"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#ead9d4] bg-[#fff7f5] text-[#a45454] transition hover:bg-white"
         aria-label={`Delete memory ${memory.content}`}
       >
         <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -342,36 +342,36 @@ function MemoryActions({ memory, onEdit, onDelete }) {
 
 function MemoryTable({ memories, onEdit, onDelete }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#eee8f3] bg-white shadow-sm">
+    <div className="overflow-hidden rounded-2xl border border-[#e6e0d6] bg-[#fffdfa] shadow-[0_16px_34px_-30px_rgba(22,28,38,0.16)]">
       <div className="hidden overflow-x-auto lg:block">
-        <table className="min-w-full divide-y divide-[#f0ebf6]">
-          <thead className="bg-[#fbf9ff]">
+        <table className="min-w-full divide-y divide-[#ece7de]">
+          <thead className="bg-[#f8f6f1]">
             <tr>
               {['Category', 'Memory', 'Importance Score', 'Created Date', 'Actions'].map((column) => (
-                <th key={column} className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.12em] text-[#8b7aa2]">
+                <th key={column} className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.12em] text-[#8a95a3]">
                   {column}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#f3edf8]">
+          <tbody className="divide-y divide-[#ece7de]">
             {memories.map((memory) => {
               const Icon = categoryIcon(memory.memoryType)
               return (
-                <tr key={memory.id} className="transition hover:bg-[#fbf9ff]">
+                <tr key={memory.id} className="transition hover:bg-[#f8fafc]">
                   <td className="whitespace-nowrap px-4 py-4">
-                    <span className="inline-flex items-center gap-2 rounded-full bg-[#f7f1ff] px-3 py-1 text-xs font-semibold text-[#6e55a0]">
+                    <span className="inline-flex items-center gap-2 rounded-full border border-[#d7e1f4] bg-[#eef3ff] px-3 py-1 text-xs font-semibold text-[#3559d8]">
                       <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                       {categoryLabel(memory.memoryType)}
                     </span>
                   </td>
-                  <td className="max-w-[520px] px-4 py-4 text-sm font-medium leading-6 text-[#362b45]">
+                  <td className="max-w-[520px] px-4 py-4 text-sm font-medium leading-6 text-[#253042]">
                     {memory.content}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-4 text-sm font-semibold text-[#59476f]">
+                  <td className="whitespace-nowrap px-4 py-4 text-sm font-semibold text-[#4f5d6c]">
                     {formatImportance(memory.importanceScore)}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-4 text-sm text-[#756b80]">
+                  <td className="whitespace-nowrap px-4 py-4 text-sm text-[#667281]">
                     {formatCreatedDate(memory.createdAt)}
                   </td>
                   <td className="px-4 py-4">
@@ -388,18 +388,18 @@ function MemoryTable({ memories, onEdit, onDelete }) {
         {memories.map((memory) => {
           const Icon = categoryIcon(memory.memoryType)
           return (
-            <article key={memory.id} className="rounded-2xl border border-[#f0e9f7] bg-white p-4">
+            <article key={memory.id} className="rounded-2xl border border-[#e6e0d6] bg-[#fffdfa] p-4">
               <div className="flex items-start justify-between gap-3">
-                <span className="inline-flex items-center gap-2 rounded-full bg-[#f7f1ff] px-3 py-1 text-xs font-semibold text-[#6e55a0]">
+                <span className="inline-flex items-center gap-2 rounded-full border border-[#d7e1f4] bg-[#eef3ff] px-3 py-1 text-xs font-semibold text-[#3559d8]">
                   <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   {categoryLabel(memory.memoryType)}
                 </span>
                 <MemoryActions memory={memory} onEdit={onEdit} onDelete={onDelete} />
               </div>
-              <p className="mt-3 text-sm font-medium leading-6 text-[#362b45]">{memory.content}</p>
-              <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-[#756b80]">
-                <span className="rounded-full bg-[#fbf9ff] px-2.5 py-1">Score {formatImportance(memory.importanceScore)}</span>
-                <span className="rounded-full bg-[#fbf9ff] px-2.5 py-1">{formatCreatedDate(memory.createdAt)}</span>
+              <p className="mt-3 text-sm font-medium leading-6 text-[#253042]">{memory.content}</p>
+              <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-[#667281]">
+                <span className="rounded-full bg-[#f7f8fa] px-2.5 py-1">Score {formatImportance(memory.importanceScore)}</span>
+                <span className="rounded-full bg-[#f7f8fa] px-2.5 py-1">{formatCreatedDate(memory.createdAt)}</span>
               </div>
             </article>
           )
@@ -582,7 +582,7 @@ function MemorySettings() {
   const hasNoFilteredResults = !isLoading && memories.length > 0 && filteredMemories.length === 0
 
   return (
-    <section className="rounded-3xl border border-[#e9ddff] bg-white/85 p-5 shadow-sm">
+    <section className="rounded-3xl border border-[#e6e0d6] bg-[#fffdfa] p-5 shadow-[0_18px_40px_-34px_rgba(22,28,38,0.18)]">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <SettingsTabs />
         <div className="flex flex-wrap items-center gap-2">
@@ -590,7 +590,7 @@ function MemorySettings() {
             type="button"
             onClick={handleExportMemories}
             disabled={memories.length === 0}
-            className="inline-flex items-center gap-2 rounded-2xl border border-[#ddcaff] bg-white px-4 py-2 text-sm font-semibold text-[#6a4fb0] transition hover:bg-[#f9f4ff] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-2xl border border-[#e6e0d6] bg-white px-4 py-2 text-sm font-semibold text-[#4f5d6c] transition hover:bg-[#f8fafc] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             Export Memories
@@ -598,7 +598,7 @@ function MemorySettings() {
           <button
             type="button"
             onClick={openAddModal}
-            className="inline-flex items-center gap-2 rounded-2xl border border-[#ddcaff] bg-[#201b25] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#2c2534]"
+            className="inline-flex items-center gap-2 rounded-2xl border border-[#3559d8] bg-[#3559d8] px-4 py-2 text-sm font-semibold text-white transition hover:border-[#2848b8] hover:bg-[#2848b8]"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             Add Memory
@@ -608,9 +608,9 @@ function MemorySettings() {
 
       <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#8f74c8]">Settings</p>
-          <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink-900">Memory Management</h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-[#74658f]">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#8a95a3]">Settings</p>
+          <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[#16202d]" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>Memory Management</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-[#667281]">
             Review, edit, and remove information Dhiti remembers about you.
           </p>
         </div>
@@ -635,19 +635,19 @@ function MemorySettings() {
               <>
                 <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_240px]">
                   <label className="relative block">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9b8bad]" aria-hidden="true" />
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8a95a3]" aria-hidden="true" />
                     <input
                       type="search"
                       value={searchTerm}
                       onChange={(event) => setSearchTerm(event.target.value)}
                       placeholder="Search memories..."
-                      className="h-12 w-full rounded-2xl border border-[#e6dcf4] bg-white pl-10 pr-3 text-sm font-medium text-[#3d3151] outline-none transition placeholder:text-[#a99bb8] focus:border-[#b99aec] focus:ring-4 focus:ring-[#8B5CF6]/12"
+                      className="h-12 w-full rounded-2xl border border-[#e6e0d6] bg-white pl-10 pr-3 text-sm font-medium text-[#253042] outline-none transition placeholder:text-[#8a95a3] focus:border-[#bfd0f4] focus:ring-4 focus:ring-[#3559d8]/12"
                     />
                   </label>
                   <select
                     value={categoryFilter}
                     onChange={(event) => setCategoryFilter(event.target.value)}
-                    className="h-12 rounded-2xl border border-[#e6dcf4] bg-white px-3 text-sm font-semibold text-[#59476f] outline-none transition focus:border-[#b99aec] focus:ring-4 focus:ring-[#8B5CF6]/12"
+                    className="h-12 rounded-2xl border border-[#e6e0d6] bg-white px-3 text-sm font-semibold text-[#4f5d6c] outline-none transition focus:border-[#bfd0f4] focus:ring-4 focus:ring-[#3559d8]/12"
                   >
                     {FILTER_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>
@@ -658,7 +658,7 @@ function MemorySettings() {
                 </div>
 
                 {hasNoFilteredResults ? (
-                  <div className="rounded-2xl border border-[#eee8f3] bg-[#fbf9ff] px-4 py-8 text-center text-sm font-medium text-[#75658f]">
+                  <div className="rounded-2xl border border-[#ece7de] bg-[#fbfaf7] px-4 py-8 text-center text-sm font-medium text-[#667281]">
                     No memories match your search.
                   </div>
                 ) : (
@@ -717,7 +717,7 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="h-full overflow-y-auto px-4 py-5 sm:px-6 app-scrollbar">
+    <div className="h-full overflow-y-auto bg-[#f8f8f6] px-4 py-5 sm:px-6 app-scrollbar">
       {content}
     </div>
   )

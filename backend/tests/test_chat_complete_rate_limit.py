@@ -83,12 +83,8 @@ class _MockRAGService:
 class _MockOllamaService:
     calls = []
 
-    async def generate(self, prompt: str) -> str:
-        self.__class__.calls.append(prompt)
-        return "Mock assistant response"
-
-    async def generate_with_diagnostics(self, prompt: str):
-        self.__class__.calls.append(prompt)
+    async def chat_with_diagnostics(self, messages):
+        self.__class__.calls.append(messages)
 
         return (
     "Mock assistant response",

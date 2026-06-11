@@ -129,6 +129,7 @@ async def upload_document(
         )
         logger.info("[RAG Upload] document_id=%s indexed_chunks=%s", str(document.id), indexed_chunks)
     except Exception:
+        # Roll back both the file and Mongo record if indexing fails midway.
         if storage_path.exists():
             storage_path.unlink()
         await document.delete()

@@ -97,14 +97,10 @@ class _MockRAGService:
 
 
 class _MockOllamaService:
-    prompts = []
+    messages = []
 
-    async def generate(self, prompt: str) -> str:
-        self.__class__.prompts.append(prompt)
-        return "Mock assistant response"
-
-    async def generate_with_diagnostics(self, prompt: str):
-        self.__class__.prompts.append(prompt)
+    async def chat_with_diagnostics(self, messages):
+        self.__class__.messages.append(messages)
         return (
             "Mock assistant response",
             {
@@ -125,8 +121,13 @@ def _override_auth():
     return SimpleNamespace(id="user-123")
 
 
-def _extract_history_block(prompt: str) -> str:
-    return prompt.split("Conversation History:\n", 1)[1].split("\n\nCurrent User Message:\n", 1)[0]
+def _extract_history_block(messages) -> str:
+    history_messages = [
+        f'{"Assistant" if message["role"] == "assistant" else "User"}: {message["content"]}'
+        for message in messages
+        if message["role"] in {"assistant", "user"}
+    ]
+    return "\n".join(history_messages[:-1])
 
 
 async def _mock_load_user_memories(_user_id):
@@ -159,7 +160,7 @@ def _setup_test_dependencies(monkeypatch, history_messages, history_limit: int):
 
     _MockMessage.history_seed = list(history_messages)
     _MockMessage.inserted = []
-    _MockOllamaService.prompts = []
+    _MockOllamaService.messages = []
     app.dependency_overrides[get_current_user] = _override_auth
 
 
@@ -179,8 +180,7 @@ def test_chat_complete_history_window_keeps_all_when_under_limit(monkeypatch):
         app.dependency_overrides.clear()
 
     assert response.status_code == 200, response.text
-    prompt = _MockOllamaService.prompts[0]
-    history_block = _extract_history_block(prompt)
+    history_block = _extract_history_block(_MockOllamaService.messages[0])
     assert "User: Message 1" in history_block
     assert "Assistant: Message 2" in history_block
     assert "User: Message 3" in history_block
@@ -201,8 +201,7 @@ def test_chat_complete_history_window_uses_most_recent_n_when_over_limit(monkeyp
         app.dependency_overrides.clear()
 
     assert response.status_code == 200, response.text
-    prompt = _MockOllamaService.prompts[0]
-    history_block = _extract_history_block(prompt)
+    history_block = _extract_history_block(_MockOllamaService.messages[0])
     assert "User: Message 8" in history_block
     assert "User: Message 9" in history_block
     assert "User: Message 10" in history_block
@@ -224,8 +223,7 @@ def test_chat_complete_history_window_prompt_order_is_chronological(monkeypatch)
         app.dependency_overrides.clear()
 
     assert response.status_code == 200, response.text
-    prompt = _MockOllamaService.prompts[0]
-    history_block = _extract_history_block(prompt)
+    history_block = _extract_history_block(_MockOllamaService.messages[0])
 
     idx_8 = history_block.index("User: Message 8")
     idx_9 = history_block.index("User: Message 9")

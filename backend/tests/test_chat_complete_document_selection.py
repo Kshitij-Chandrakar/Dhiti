@@ -85,14 +85,10 @@ class _MockRAGService:
 
 
 class _MockOllamaService:
-    prompts = []
+    messages = []
 
-    async def generate(self, prompt: str) -> str:
-        self.__class__.prompts.append(prompt)
-        return "Mock assistant response"
-
-    async def generate_with_diagnostics(self, prompt: str):
-        self.__class__.prompts.append(prompt)
+    async def chat_with_diagnostics(self, messages):
+        self.__class__.messages.append(messages)
         return (
             "Mock assistant response",
             {
@@ -133,7 +129,11 @@ async def _noop_extract_and_store_memories(**_kwargs):
 
 
 def _extract_context_block(prompt: str) -> str:
-    return prompt.split("Retrieved Context:\n", 1)[1].split("\n\nInstructions:\n", 1)[0]
+    for message in prompt:
+        content = message["content"]
+        if "<document_context>" in content:
+            return content.split("<document_context>\n", 1)[1].split("\n</document_context>", 1)[0]
+    raise AssertionError("Document context block not found.")
 
 
 def _setup_test_dependencies(monkeypatch, *, document_mode=True, rag_results=None, document_store=None):
@@ -161,7 +161,7 @@ def _setup_test_dependencies(monkeypatch, *, document_mode=True, rag_results=Non
     _MockRAGService.search_results = list(rag_results or [])
     _MockRAGService.search_calls = []
     _MockMessage.inserted = []
-    _MockOllamaService.prompts = []
+    _MockOllamaService.messages = []
     _MockDocumentRecord.documents_by_id = dict(document_store or {})
     _MockDocumentRecord.get_calls = []
     app.dependency_overrides[get_current_user] = _override_auth
@@ -207,7 +207,7 @@ def test_document_mode_selected_document_filters_rag_retrieval(monkeypatch):
             "document_ids": [selected_document_id],
         }
     ]
-    context_block = _extract_context_block(_MockOllamaService.prompts[0])
+    context_block = _extract_context_block(_MockOllamaService.messages[0])
     assert "Dhiti is a document intelligence assistant." in context_block
 
 
@@ -223,7 +223,7 @@ def test_document_mode_empty_selected_documents_does_not_search_all_documents(mo
     assert response.status_code == 200, response.text
     assert response.json() == {"response": chat_router.DOCUMENT_MODE_SELECT_DOCUMENT_RESPONSE}
     assert _MockRAGService.search_calls == []
-    assert _MockOllamaService.prompts == []
+    assert _MockOllamaService.messages == []
 
 
 def test_document_mode_rejects_other_users_selected_document(monkeypatch):
@@ -245,7 +245,7 @@ def test_document_mode_rejects_other_users_selected_document(monkeypatch):
     assert response.status_code == 404, response.text
     assert response.json()["detail"] == "Selected document not found."
     assert _MockRAGService.search_calls == []
-    assert _MockOllamaService.prompts == []
+    assert _MockOllamaService.messages == []
 
 
 def test_document_mode_off_ignores_document_ids_and_uses_normal_chat(monkeypatch):
@@ -268,4 +268,4 @@ def test_document_mode_off_ignores_document_ids_and_uses_normal_chat(monkeypatch
     assert response.json() == {"response": "Mock assistant response"}
     assert _MockDocumentRecord.get_calls == []
     assert _MockRAGService.search_calls == []
-    assert len(_MockOllamaService.prompts) == 1
+    assert len(_MockOllamaService.messages) == 1

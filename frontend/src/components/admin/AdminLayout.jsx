@@ -74,30 +74,33 @@ export function AdminLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#111827]">
-      <header className="sticky top-0 z-40 h-[72px] border-b border-[#E5E7EB]/80 bg-white/82 shadow-[0_8px_30px_-24px_rgba(17,24,39,0.42)] backdrop-blur-xl">
+    <div className="min-h-screen bg-[#f8f8f6] text-[#16202d]">
+      <header className="sticky top-0 z-40 h-[76px] border-b border-[#e8e2d8] bg-[#f8f8f6]/92 shadow-[0_14px_32px_-28px_rgba(22,28,38,0.18)] backdrop-blur-xl">
         <div className="mx-auto flex h-full max-w-[1500px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-5">
             <NavLink to="/admin" className="flex shrink-0 items-center gap-3" aria-label="Dhiti Admin dashboard">
-              <span className="grid h-10 w-10 place-items-center rounded-[18px] bg-gradient-to-br from-[#8B5CF6] to-[#EC4899] text-sm font-black text-white shadow-[0_18px_34px_-18px_rgba(139,92,246,0.8)]">
+              <span className="grid h-10 w-10 place-items-center rounded-[18px] border border-[#d8e3f5] bg-[#3559d8] text-sm font-bold text-white shadow-[0_14px_28px_-20px_rgba(53,89,216,0.42)]">
                 D
               </span>
-              <span className="hidden text-base font-black tracking-[-0.02em] text-[#111827] sm:inline">
+              <span
+                className="hidden text-[1.15rem] font-semibold tracking-[-0.03em] text-[#16202d] sm:inline"
+                style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+              >
                 Dhiti Admin
               </span>
             </NavLink>
 
-            <nav className="hidden items-center gap-1 lg:flex" aria-label="Admin navigation">
+            <nav className="hidden items-center gap-2 lg:flex" aria-label="Admin navigation">
               {navItems.map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}
                   end={item.end}
                   className={({ isActive }) =>
-                    `inline-flex items-center gap-2 rounded-2xl px-3.5 py-2 text-sm font-semibold transition ${
+                    `inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-semibold transition ${
                       isActive
-                        ? 'bg-[#F4F0FF] text-[#6D28D9]'
-                        : 'text-[#4B5563] hover:bg-[#F9FAFB] hover:text-[#111827]'
+                        ? 'border-[#d7e1f4] bg-[#eef3ff] text-[#3559d8] shadow-[0_12px_24px_-22px_rgba(53,89,216,0.28)]'
+                        : 'border-transparent bg-transparent text-[#556274] hover:border-[#e4e8ef] hover:bg-white/78 hover:text-[#16202d]'
                     }`
                   }
                 >
@@ -111,18 +114,18 @@ export function AdminLayout() {
           <div className="flex items-center gap-2 sm:gap-3">
             <button
               type="button"
-              className="hidden h-11 min-w-[220px] items-center gap-2 rounded-[18px] border border-[#EDE9FE] bg-[#F7F2FF] px-4 text-left text-sm font-medium text-[#6B7280] transition hover:border-[#DDD6FE] hover:bg-white md:inline-flex"
+              className="hidden h-11 min-w-[240px] items-center gap-2 rounded-full border border-[#e3e7ee] bg-white/88 px-4 text-left text-sm font-medium text-[#667281] shadow-[0_12px_24px_-24px_rgba(22,28,38,0.18)] transition hover:border-[#d7e1f4] hover:bg-white md:inline-flex"
               aria-label="Open admin search"
             >
               <Search className="h-4 w-4" aria-hidden="true" />
               Search system...
-              <span className="ml-auto hidden items-center gap-1 rounded-lg bg-white px-2 py-1 text-[11px] font-bold text-[#9CA3AF] xl:inline-flex">
+              <span className="ml-auto hidden items-center gap-1 rounded-full border border-[#eceff4] bg-[#fbfcfe] px-2 py-1 text-[11px] font-semibold text-[#8a95a3] xl:inline-flex">
                 <Command className="h-3 w-3" aria-hidden="true" /> K
               </span>
             </button>
             <button
               type="button"
-              className="grid h-11 w-11 place-items-center rounded-[18px] border border-transparent text-[#111827] transition hover:border-[#E5E7EB] hover:bg-white hover:shadow-sm"
+              className="grid h-11 w-11 place-items-center rounded-full border border-transparent text-[#16202d] transition hover:border-[#e4e8ef] hover:bg-white hover:shadow-[0_10px_20px_-20px_rgba(22,28,38,0.22)]"
               aria-label="Open notifications"
             >
               <Bell className="h-5 w-5" aria-hidden="true" />
@@ -130,17 +133,17 @@ export function AdminLayout() {
             <div className="relative" ref={accountMenuRef}>
               <button
                 type="button"
-                className="flex h-11 items-center gap-2 rounded-[18px] border border-[#E5E7EB] bg-white px-2 pl-2 shadow-sm transition hover:border-[#DDD6FE] focus:outline-none focus:ring-4 focus:ring-[#8B5CF6]/15"
+                className="flex h-11 items-center gap-2 rounded-full border border-[#e3e7ee] bg-white px-2 pl-2 shadow-[0_12px_24px_-24px_rgba(22,28,38,0.18)] transition hover:border-[#d7e1f4] focus:outline-none focus:ring-4 focus:ring-[#3559d8]/12"
                 aria-label="Open admin account menu"
                 aria-haspopup="menu"
                 aria-expanded={isAccountMenuOpen}
                 onClick={() => setIsAccountMenuOpen((current) => !current)}
               >
-                <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-[#111827] to-[#6D28D9] text-xs font-bold text-white">
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-[#2b3f8f] text-xs font-bold text-white">
                   {initials}
                 </span>
                 <ChevronDown
-                  className={`hidden h-4 w-4 text-[#6B7280] transition-transform sm:block ${
+                  className={`hidden h-4 w-4 text-[#6b7786] transition-transform sm:block ${
                     isAccountMenuOpen ? 'rotate-180' : ''
                   }`}
                   aria-hidden="true"
@@ -156,28 +159,28 @@ export function AdminLayout() {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 8, scale: 0.98 }}
                     transition={{ duration: 0.16, ease: 'easeOut' }}
-                    className="absolute right-0 top-[calc(100%+0.75rem)] z-50 w-[280px] max-w-[calc(100vw-2rem)] origin-top-right overflow-hidden rounded-[24px] border border-[#E9D5FF] bg-white shadow-[0_24px_80px_rgba(17,24,39,0.16)]"
+                    className="absolute right-0 top-[calc(100%+0.75rem)] z-50 w-[280px] max-w-[calc(100vw-2rem)] origin-top-right overflow-hidden rounded-[24px] border border-[#e6e0d6] bg-[#fffdfa] shadow-[0_24px_56px_-30px_rgba(22,28,38,0.22)]"
                   >
                     <div className="flex items-center gap-3 px-4 py-4">
-                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#8B5CF6] to-[#EC4899] text-sm font-bold text-white shadow-sm">
+                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-[#d8e3f5] bg-[#3559d8] text-sm font-bold text-white shadow-[0_14px_28px_-22px_rgba(53,89,216,0.34)]">
                         {initials}
                       </span>
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-[#111827]">{displayName}</p>
-                        <p className="truncate text-xs text-[#6B7280]">{email}</p>
+                        <p className="truncate text-sm font-semibold text-[#16202d]">{displayName}</p>
+                        <p className="truncate text-xs text-[#667281]">{email}</p>
                       </div>
                     </div>
 
-                    <div className="h-px bg-[#F3E8FF]" />
+                    <div className="h-px bg-[#ebe5db]" />
 
                     <div className="p-2">
                       <button
                         type="button"
                         role="menuitem"
-                        className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-sm font-medium text-[#374151] transition hover:bg-[#F5F3FF] hover:text-[#6D28D9] focus:outline-none focus:ring-4 focus:ring-[#8B5CF6]/15"
+                        className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-sm font-medium text-[#4f5d6c] transition hover:bg-[#eef3ff] hover:text-[#3559d8] focus:outline-none focus:ring-4 focus:ring-[#3559d8]/12"
                         onClick={() => navigateFromAccountMenu('/app')}
                       >
-                        <Sparkles className="h-4 w-4 text-[#8B5CF6]" aria-hidden="true" />
+                        <Sparkles className="h-4 w-4 text-[#3559d8]" aria-hidden="true" />
                         Dhiti Workspace
                       </button>
 
@@ -185,22 +188,22 @@ export function AdminLayout() {
                         <button
                           type="button"
                           role="menuitem"
-                          className="mt-1 flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-sm font-medium text-[#374151] transition hover:bg-[#F5F3FF] hover:text-[#6D28D9] focus:outline-none focus:ring-4 focus:ring-[#8B5CF6]/15"
+                          className="mt-1 flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-sm font-medium text-[#4f5d6c] transition hover:bg-[#eef3ff] hover:text-[#3559d8] focus:outline-none focus:ring-4 focus:ring-[#3559d8]/12"
                           onClick={() => navigateFromAccountMenu('/admin')}
                         >
-                          <LayoutDashboard className="h-4 w-4 text-[#8B5CF6]" aria-hidden="true" />
+                          <LayoutDashboard className="h-4 w-4 text-[#3559d8]" aria-hidden="true" />
                           Admin Dashboard
                         </button>
                       ) : null}
                     </div>
 
-                    <div className="h-px bg-[#F3E8FF]" />
+                    <div className="h-px bg-[#ebe5db]" />
 
                     <div className="p-2">
                       <button
                         type="button"
                         role="menuitem"
-                        className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-sm font-semibold text-[#EF4444] transition hover:bg-[#FEF2F2] focus:outline-none focus:ring-4 focus:ring-[#EF4444]/15"
+                        className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-sm font-semibold text-[#a45454] transition hover:bg-[#fff3f0] focus:outline-none focus:ring-4 focus:ring-[#b86a6a]/12"
                         onClick={handleLogout}
                       >
                         <LogOut className="h-4 w-4" aria-hidden="true" />
@@ -215,7 +218,7 @@ export function AdminLayout() {
         </div>
       </header>
 
-      <div className="border-b border-[#E5E7EB]/70 bg-white/72 px-3 py-2 lg:hidden">
+      <div className="border-b border-[#e8e2d8] bg-[#f8f8f6]/88 px-3 py-2 lg:hidden">
         <nav className="mx-auto flex max-w-[1500px] gap-2 overflow-x-auto app-scrollbar" aria-label="Admin mobile navigation">
           {navItems.map((item) => (
             <NavLink
@@ -223,8 +226,10 @@ export function AdminLayout() {
               to={item.to}
               end={item.end}
               className={({ isActive }) =>
-                `inline-flex shrink-0 items-center gap-2 rounded-2xl px-3 py-2 text-sm font-semibold transition ${
-                  isActive ? 'bg-[#F4F0FF] text-[#6D28D9]' : 'text-[#4B5563] hover:bg-[#F9FAFB]'
+                `inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-sm font-semibold transition ${
+                  isActive
+                    ? 'border-[#d7e1f4] bg-[#eef3ff] text-[#3559d8]'
+                    : 'border-transparent text-[#556274] hover:border-[#e4e8ef] hover:bg-white'
                 }`
               }
             >

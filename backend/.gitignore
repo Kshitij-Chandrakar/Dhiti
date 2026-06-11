@@ -5,6 +5,7 @@
 !.env.example
 
 # Python
+**/__pycache__/
 __pycache__/
 *.py[cod]
 
@@ -28,3 +29,11 @@ dist/
 
 # Logs
 *.log
+
+# Runtime storage
+uploads/
+chroma_db/
+
+# Editor caches
+.vscode/
+.idea/

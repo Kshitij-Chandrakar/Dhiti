@@ -76,14 +76,10 @@ class _MockRAGService:
 
 
 class _MockOllamaService:
-    prompts = []
+    messages = []
 
-    async def generate(self, prompt: str) -> str:
-        self.__class__.prompts.append(prompt)
-        return "Mock assistant response"
-
-    async def generate_with_diagnostics(self, prompt: str):
-        self.__class__.prompts.append(prompt)
+    async def chat_with_diagnostics(self, messages):
+        self.__class__.messages.append(messages)
         return (
             "Mock assistant response",
             {
@@ -105,7 +101,11 @@ def _override_auth():
 
 
 def _extract_context_block(prompt: str) -> str:
-    return prompt.split("Retrieved Context:\n", 1)[1].split("\n\nInstructions:\n", 1)[0]
+    for message in prompt:
+        content = message["content"]
+        if "<document_context>" in content:
+            return content.split("<document_context>\n", 1)[1].split("\n</document_context>", 1)[0]
+    raise AssertionError("Document context block not found.")
 
 
 async def _mock_load_user_memories(_user_id):
@@ -142,7 +142,7 @@ def _setup_test_dependencies(monkeypatch, rag_results, threshold: float):
 
     _MockRAGService.search_results = list(rag_results)
     _MockMessage.inserted = []
-    _MockOllamaService.prompts = []
+    _MockOllamaService.messages = []
     app.dependency_overrides[get_current_user] = _override_auth
 
 
@@ -170,7 +170,7 @@ def test_chat_complete_rag_threshold_includes_chunks_above_threshold(monkeypatch
         app.dependency_overrides.clear()
 
     assert response.status_code == 200, response.text
-    context_block = _extract_context_block(_MockOllamaService.prompts[0])
+    context_block = _extract_context_block(_MockOllamaService.messages[0])
     assert "Relevant chunk" in context_block
     assert "(No relevant context found)" not in context_block
 
@@ -190,7 +190,7 @@ def test_chat_complete_rag_threshold_excludes_chunks_below_threshold(monkeypatch
 
     assert response.status_code == 200, response.text
     assert response.json() == {"response": chat_router.DOCUMENT_MODE_NO_CONTEXT_RESPONSE}
-    assert _MockOllamaService.prompts == []
+    assert _MockOllamaService.messages == []
 
 
 def test_chat_complete_rag_threshold_mixed_scores_keep_only_valid_chunks(monkeypatch):
@@ -211,7 +211,7 @@ def test_chat_complete_rag_threshold_mixed_scores_keep_only_valid_chunks(monkeyp
         app.dependency_overrides.clear()
 
     assert response.status_code == 200, response.text
-    context_block = _extract_context_block(_MockOllamaService.prompts[0])
+    context_block = _extract_context_block(_MockOllamaService.messages[0])
     assert "Keep this chunk" in context_block
     assert "Boundary chunk" in context_block
     assert "Drop this chunk" not in context_block
@@ -236,7 +236,7 @@ def test_chat_complete_rag_threshold_no_valid_chunks_uses_empty_context_label(mo
 
     assert response.status_code == 200, response.text
     assert response.json() == {"response": chat_router.DOCUMENT_MODE_NO_CONTEXT_RESPONSE}
-    assert _MockOllamaService.prompts == []
+    assert _MockOllamaService.messages == []
 
 
 def test_chat_complete_rag_threshold_uses_soft_fallback_context_when_close(monkeypatch):
@@ -253,5 +253,5 @@ def test_chat_complete_rag_threshold_uses_soft_fallback_context_when_close(monke
         app.dependency_overrides.clear()
 
     assert response.status_code == 200, response.text
-    context_block = _extract_context_block(_MockOllamaService.prompts[0])
+    context_block = _extract_context_block(_MockOllamaService.messages[0])
     assert "Soft fallback chunk" in context_block

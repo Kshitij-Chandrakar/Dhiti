@@ -95,6 +95,7 @@ export function AppSidebar({
   const userRowRef = useRef(null)
 
   const groupedConversations = useMemo(() => {
+    // Group conversations the same way a chat app would show recent history.
     const buckets = [
       { label: 'TODAY', items: [] },
       { label: 'YESTERDAY', items: [] },
@@ -129,6 +130,7 @@ export function AppSidebar({
       return undefined
     }
 
+    // Close the profile menu when the user clicks away or presses Escape.
     const handlePointerDown = (event) => {
       const target = event.target
       const clickedInRow = userRowRef.current && userRowRef.current.contains(target)
@@ -284,6 +286,7 @@ export function AppSidebar({
                       const isActive = activeConversationId === conversation.id
                       return (
                         <motion.li key={conversation.id} layout className="group relative">
+                          {/* The whole row selects the conversation. The small menu button handles delete actions. */}
                           <button
                             type="button"
                             onClick={() => {

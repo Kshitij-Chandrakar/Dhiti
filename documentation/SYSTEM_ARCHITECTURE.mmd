@@ -1,0 +1,40 @@
+flowchart LR
+    User[User] --> Frontend[React Frontend]
+    Frontend --> Backend[FastAPI Backend]
+
+    Backend --> Auth[Auth and JWT]
+    Backend --> ChatRouter[Chat Router]
+    Backend --> ConversationRouter[Conversation Router]
+    Backend --> DocumentRouter[Document Router]
+    Backend --> MemoryRouter[Memory Router]
+
+    ChatRouter --> Emotion[Emotion Detection]
+    ChatRouter --> MemoryFlow[Memory Extraction and Retrieval]
+    ChatRouter --> DocMode[Document Mode and RAG]
+    ChatRouter --> Ollama[Ollama LLM]
+
+    DocMode --> Chroma[ChromaDB]
+    MemoryFlow --> Chroma
+
+    Backend --> Mongo[(MongoDB)]
+    ConversationRouter --> Mongo
+    DocumentRouter --> Mongo
+    MemoryRouter --> Mongo
+    Auth --> Mongo
+
+    DocumentRouter --> Uploads[Local Upload Storage]
+    Uploads --> DocMode
+
+    Chroma --> DocMode
+    MemoryFlow --> ChatRouter
+    Emotion --> ChatRouter
+    Ollama --> Response[Assistant Response]
+    Response --> Frontend
+
+    AdminPanel[Admin Panel] --> SystemStatus[System Status API]
+    SystemStatus --> Backend
+    SystemStatus --> Mongo
+    SystemStatus --> MemoryHealth[Memory Health Check]
+    SystemStatus --> RagHealth[RAG Health Check]
+    MemoryHealth --> Chroma
+    RagHealth --> Chroma

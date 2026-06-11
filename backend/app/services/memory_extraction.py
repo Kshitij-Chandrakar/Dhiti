@@ -17,6 +17,7 @@ MEMORY_IMPORTANCE = {
     "goal": 0.95,
     "education": 0.9,
     "occupation": 0.9,
+    "project_issue": 0.88,
     "preference": 0.8,
     "location": 0.7,
     "relationship": 0.7,
@@ -58,6 +59,13 @@ def _clean_value(value: str) -> str:
     return cleaned
 
 
+def _normalize_identity_message(message: str) -> str:
+    # Users often type "im" or "i'm" casually, so normalize them before matching.
+    normalized = re.sub(r"\bi\s*'\s*m\b", "i am", message, flags=re.IGNORECASE)
+    normalized = re.sub(r"\bim\b", "i am", normalized, flags=re.IGNORECASE)
+    return re.sub(r"\s+", " ", normalized).strip()
+
+
 def _format_name(value: str) -> str:
     cleaned = _clean_value(value)
     words = [word for word in cleaned.split(" ") if word]
@@ -72,15 +80,22 @@ def _format_name(value: str) -> str:
         "ok",
         "happy",
         "sad",
+        "angry",
+        "frustrated",
         "stressed",
         "tired",
+        "confused",
+        "stuck",
+        "selected",
         "here",
         "back",
         "ready",
         "working",
         "learning",
+        "debugging",
         "trying",
     }
+    # Prevent emotional states like "im sad" from being stored as someone's name.
     if len(words) == 1 and words[0].lower() in invalid_single_words:
         return ""
     return " ".join(word.capitalize() for word in words)
@@ -98,6 +113,10 @@ def _is_low_value(message: str) -> bool:
     return normalized in LOW_VALUE_MESSAGES
 
 
+def _contains_any(text: str, phrases: Iterable[str]) -> bool:
+    return any(phrase in text for phrase in phrases)
+
+
 def _is_development_mode() -> bool:
     return str(settings.node_env).strip().lower() != "production"
 
@@ -108,6 +127,155 @@ def _candidate(content: str, memory_type: str) -> ExtractedMemory:
         memory_type=memory_type,
         importance_score=MEMORY_IMPORTANCE[memory_type],
     )
+
+
+PROJECT_ISSUE_TECH_KEYWORDS = (
+    "backend",
+    "frontend",
+    "mongodb",
+    "mongo db",
+    "database",
+    "rag",
+    "memory",
+    "login",
+    "auth",
+    "authentication",
+    "build",
+    "deployment",
+    "deploy",
+    "api",
+    "ollama",
+    "document mode",
+    "upload",
+    "vector database",
+    "chroma",
+)
+
+PROJECT_ISSUE_ACTIVE_SIGNALS = (
+    "failing",
+    "failed",
+    "not working",
+    "is not working",
+    "does not work",
+    "doesn't work",
+    "not connecting",
+    "can't connect",
+    "cannot connect",
+    "error",
+    "bug",
+    "issue",
+    "problem",
+    "stuck",
+    "broken",
+    "not retrieving",
+    "retrieving wrong",
+    "wrong chunks",
+)
+
+PROJECT_ISSUE_RESOLVED_PHRASES = (
+    "problem is solved",
+    "issue is solved",
+    "problem solved",
+    "issue solved",
+    "is solved",
+    "solved",
+    "fixed",
+    "resolved",
+    "working now",
+    "works now",
+    "it worked",
+    "issue is gone",
+    "error fixed",
+    "bug fixed",
+)
+
+PROJECT_ISSUE_SUBJECT_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("MongoDB connection issue", ("mongodb", "mongo db")),
+    ("RAG retrieval issue", ("rag", "retrieval", "chunks", "vector database", "chroma")),
+    ("login issue", ("login", "signin", "sign in", "auth", "authentication")),
+    ("frontend build issue", ("frontend build", "frontend")),
+    ("backend issue", ("backend",)),
+    ("deployment issue", ("deployment", "deploy")),
+    ("API issue", ("api",)),
+    ("Ollama issue", ("ollama",)),
+    ("document mode issue", ("document mode", "document upload", "upload")),
+    ("database connection issue", ("database",)),
+)
+
+
+def _project_issue_subject(normalized_message: str) -> str | None:
+    for subject, subject_keywords in PROJECT_ISSUE_SUBJECT_RULES:
+        if _contains_any(normalized_message, subject_keywords):
+            return subject
+    return None
+
+
+def _project_issue_resolution_word(normalized_message: str) -> str:
+    if _contains_any(
+        normalized_message,
+        (
+            "solved",
+            "problem solved",
+            "issue solved",
+            "is solved",
+            "working now",
+            "works now",
+            "it worked",
+        ),
+    ):
+        return "solved"
+    return "fixed"
+
+
+def _build_project_issue_content(message: str) -> ExtractedMemory | None:
+    normalized_message = _normalize_message(message)
+    if not normalized_message:
+        return None
+
+    subject = _project_issue_subject(normalized_message)
+    negated_resolution = _contains_any(
+        normalized_message,
+        ("not solved", "not fixed", "not resolved"),
+    )
+    resolved = not negated_resolution and _contains_any(normalized_message, PROJECT_ISSUE_RESOLVED_PHRASES)
+    active_signal = _contains_any(normalized_message, PROJECT_ISSUE_ACTIVE_SIGNALS)
+
+    if not subject and not resolved:
+        return None
+    if not resolved and not active_signal:
+        return None
+
+    if subject:
+        if resolved:
+            resolution_word = _project_issue_resolution_word(normalized_message)
+            content = f"Resolved: User's {subject} in Dhiti was {resolution_word}."
+        else:
+            # Keep these messages very explicit so later recall can answer project-status questions clearly.
+            if subject == "backend issue":
+                content = "Active: User is debugging a backend issue in Dhiti."
+            elif subject == "MongoDB connection issue":
+                content = "Active: User is debugging a MongoDB connection issue in Dhiti."
+            elif subject == "RAG retrieval issue":
+                content = "Active: User is debugging a RAG retrieval issue in Dhiti."
+            elif subject == "login issue":
+                content = "Active: User is debugging a login issue in Dhiti."
+            elif subject == "frontend build issue":
+                content = "Active: User is debugging a frontend build issue in Dhiti."
+            elif subject == "deployment issue":
+                content = "Active: User is debugging a deployment issue in Dhiti."
+            elif subject == "API issue":
+                content = "Active: User is debugging an API issue in Dhiti."
+            elif subject == "Ollama issue":
+                content = "Active: User is debugging an Ollama issue in Dhiti."
+            elif subject == "document mode issue":
+                content = "Active: User is debugging a document mode issue in Dhiti."
+            else:
+                content = f"Active: User is debugging a {subject} in Dhiti."
+    else:
+        resolution_word = _project_issue_resolution_word(normalized_message)
+        content = f"Resolved: User's project issue in Dhiti was {resolution_word}."
+
+    return _candidate(content, "project_issue")
 
 
 EDUCATION_CONTENT_PATTERNS = (
@@ -153,11 +321,19 @@ def extract_memories_from_message(message: str) -> list[ExtractedMemory]:
 
     # Only pull out personal facts that are likely useful in future conversations.
     extracted: list[ExtractedMemory] = []
-    normalized = re.sub(r"\s+", " ", message).strip()
+    normalized = _normalize_identity_message(message)
     if not normalized:
         return []
 
+    project_issue_candidate = _build_project_issue_content(message)
+    if project_issue_candidate is not None:
+        extracted.append(project_issue_candidate)
+
+    # Keep identity rules tight so we only store short, deliberate introductions.
     identity_patterns = (
+        re.compile(r"^\s*i am\s+([a-zA-Z][a-zA-Z'-]{0,48})\s*[.!]?\s*$", re.IGNORECASE),
+        re.compile(r"^\s*this is\s+([a-zA-Z][a-zA-Z'-]{0,48})\s*[.!]?\s*$", re.IGNORECASE),
+        re.compile(r"^\s*myself\s+([a-zA-Z][a-zA-Z'-]{0,48})\s*[.!]?\s*$", re.IGNORECASE),
         re.compile(r"^\s*my name is\s+([a-zA-Z][a-zA-Z' -]{0,48})\s*[.!]?\s*$", re.IGNORECASE),
         re.compile(r"^\s*call me\s+([a-zA-Z][a-zA-Z' -]{0,48})\s*[.!]?\s*$", re.IGNORECASE),
     )
@@ -239,14 +415,16 @@ def extract_memories_from_message(message: str) -> list[ExtractedMemory]:
         ),
     )
 
-    for memory_type, specs in pattern_specs:
-        for pattern, template in specs:
+    for memory_type, memory_rules in pattern_specs:
+        for pattern, template in memory_rules:
             match = pattern.search(normalized)
             if not match:
                 continue
+
             value = _format_sentence_value(match.group(1))
             if not value:
                 continue
+
             if "{extra}" in template:
                 extra = _format_sentence_value(match.group(2))
                 if not extra:
@@ -254,9 +432,11 @@ def extract_memories_from_message(message: str) -> list[ExtractedMemory]:
                 content = template.format(value=value.lower(), extra=extra)
             else:
                 content = template.format(value=value)
+
             extracted.append(_candidate(content, memory_type))
             break
 
+    # Deduplicate by final content so similar patterns do not store the same fact twice.
     unique: dict[str, ExtractedMemory] = {}
     for memory in extracted:
         unique[memory.content.lower()] = memory

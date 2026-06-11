@@ -1,3 +1,0 @@
-Machine learning is a subset of artificial intelligence.
-Neural networks are commonly used in machine learning.
-Deep learning is a branch of machine learning.

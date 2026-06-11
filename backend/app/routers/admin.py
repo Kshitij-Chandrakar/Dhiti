@@ -84,8 +84,13 @@ async def _resolve_maybe_awaitable(value: Any) -> Any:
     return value
 
 
-def _status_from_latency(latency_ms: float, degraded_threshold_ms: float = DEGRADED_LATENCY_MS) -> Literal["online", "degraded"]:
-    return SERVICE_STATUS_DEGRADED if latency_ms > degraded_threshold_ms else SERVICE_STATUS_ONLINE
+def _status_from_latency(
+    latency_ms: float,
+    degraded_threshold_ms: float = DEGRADED_LATENCY_MS,
+) -> Literal["online", "degraded"]:
+    if latency_ms > degraded_threshold_ms:
+        return SERVICE_STATUS_DEGRADED
+    return SERVICE_STATUS_ONLINE
 
 
 def _build_status(
@@ -107,6 +112,7 @@ def _build_status(
 async def _check_mongodb_status() -> AdminServiceStatusResponse:
     started_at = perf_counter()
     try:
+        # A direct ping is enough here because the admin panel only needs a health signal.
         collection = User.get_pymongo_collection()
         database = getattr(collection, "database", None)
         if database is None:
@@ -131,6 +137,7 @@ async def _check_mongodb_status() -> AdminServiceStatusResponse:
 async def _check_memory_status() -> AdminServiceStatusResponse:
     started_at = perf_counter()
     try:
+        # We only need a quick read to confirm the memory collection is reachable.
         await _resolve_maybe_awaitable(Memory.find_all().count())
         latency_ms = (perf_counter() - started_at) * 1000
         return _build_status(
@@ -158,6 +165,7 @@ async def _check_rag_status() -> AdminServiceStatusResponse:
 
         count_method = getattr(collection, "count", None)
         if callable(count_method):
+            # A lightweight count confirms Chroma is reachable without doing a full retrieval.
             await _resolve_maybe_awaitable(count_method())
 
         latency_ms = (perf_counter() - started_at) * 1000

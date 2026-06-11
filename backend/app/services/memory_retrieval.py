@@ -95,11 +95,18 @@ class MemoryRetrievalService:
         if not memories:
             return
 
-        indexed = self._collection.get(where={"user_id": user_id}, include=["metadatas"])
-        indexed_metadata = {
-            str(memory_id): metadata or {}
-            for memory_id, metadata in zip(indexed.get("ids", []), indexed.get("metadatas", []))
-        }
+        indexed_memories = self._collection.get(
+            where={"user_id": user_id},
+            include=["metadatas"],
+        )
+        indexed_ids = indexed_memories.get("ids", [])
+        indexed_metadatas = indexed_memories.get("metadatas", [])
+
+        indexed_metadata: dict[str, dict[str, Any]] = {}
+        # Build a quick lookup so we can compare MongoDB memories with Chroma vectors.
+        for indexed_memory_id, indexed_metadata_item in zip(indexed_ids, indexed_metadatas):
+            indexed_metadata[str(indexed_memory_id)] = indexed_metadata_item or {}
+
         if _is_development_mode():
             logger.info(
                 "memory_sync user_id=%s mongo_count=%s indexed_count=%s",
@@ -126,48 +133,58 @@ class MemoryRetrievalService:
             return []
 
         await self.sync_user_memories(user_id)
-        threshold = settings.memory_min_similarity_score if min_similarity_score is None else min_similarity_score
+        if min_similarity_score is None:
+            threshold = settings.memory_min_similarity_score
+        else:
+            threshold = min_similarity_score
+
+        # Ask Chroma for more candidates than we finally need.
+        # This gives us room to re-rank memories using both similarity and importance.
         result_limit = max(limit * 4, limit)
-        # Ask Chroma for extra candidates, then re-rank with similarity + importance.
-        results = self._collection.query(
+        query_results = self._collection.query(
             query_embeddings=[self._embed_text(normalized_query)],
             n_results=result_limit,
             where={"user_id": user_id},
             include=["documents", "metadatas", "distances"],
         )
 
-        documents = results.get("documents", [[]])[0]
-        metadatas = results.get("metadatas", [[]])[0]
-        distances = results.get("distances", [[]])[0]
-        ids = results.get("ids", [[]])[0]
+        documents = query_results.get("documents", [[]])[0]
+        metadatas = query_results.get("metadatas", [[]])[0]
+        distances = query_results.get("distances", [[]])[0]
+        ids = query_results.get("ids", [[]])[0]
 
-        retrieved: list[RetrievedMemory] = []
+        retrieved_memories: list[RetrievedMemory] = []
         for memory_id, document, metadata, distance in zip(ids, documents, metadatas, distances):
             similarity_score = _distance_to_similarity(distance)
+            # Skip weak matches so unrelated memories do not get injected into the prompt.
             if similarity_score < threshold:
                 continue
-            importance_score = float((metadata or {}).get("importance_score", 0.0))
+
+            memory_metadata = metadata or {}
+            importance_score = float(memory_metadata.get("importance_score", 0.0))
             ranking_score = similarity_score + importance_score
-            retrieved.append(
+
+            retrieved_memories.append(
                 RetrievedMemory(
-                    memory_id=str((metadata or {}).get("memory_id") or memory_id),
+                    memory_id=str(memory_metadata.get("memory_id") or memory_id),
                     content=str(document or ""),
-                    memory_type=str((metadata or {}).get("memory_type") or "custom"),
+                    memory_type=str(memory_metadata.get("memory_type") or "custom"),
                     importance_score=importance_score,
                     similarity_score=similarity_score,
                     ranking_score=ranking_score,
                 )
             )
 
-        retrieved.sort(key=lambda item: item.ranking_score, reverse=True)
-        final_results = retrieved[:limit]
+        retrieved_memories.sort(key=lambda item: item.ranking_score, reverse=True)
+        final_results = retrieved_memories[:limit]
         if _is_development_mode():
+            categories = ",".join(sorted({item.memory_type for item in final_results})) or "none"
             logger.info(
                 "memory_retrieval user_id=%s candidate_count=%s returned_count=%s categories=%s threshold=%s",
                 user_id,
                 len(ids),
                 len(final_results),
-                ",".join(sorted({item.memory_type for item in final_results})) or "none",
+                categories,
                 threshold,
             )
         return final_results

@@ -10,7 +10,10 @@ argon2-cffi
 PyJWT
 beanie[motor]
 motor
+pymongo
+certifi
 chromadb
 sentence-transformers
 PyPDF2
 python-docx
+pytest

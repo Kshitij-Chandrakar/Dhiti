@@ -175,18 +175,24 @@ class RAGService:
 
         payload: List[Dict[str, Any]] = []
         for chunk_text, metadata, distance in zip(documents, metadatas, distances):
+            similarity_score = _distance_to_similarity(distance)
             payload.append(
                 {
                     "chunk_text": chunk_text,
                     "document_id": metadata.get("document_id"),
-                    "similarity_score": _distance_to_similarity(distance),
+                    "similarity_score": similarity_score,
                 }
             )
         return payload
 
     def _build_where_filter(self, user_id: str, document_ids: List[str] | None = None) -> Dict[str, Any]:
         if document_ids:
-            return {"$and": [{"user_id": user_id}, {"document_id": {"$in": document_ids}}]}
+            return {
+                "$and": [
+                    {"user_id": user_id},
+                    {"document_id": {"$in": document_ids}},
+                ]
+            }
         return {"user_id": user_id}
 
     def search(

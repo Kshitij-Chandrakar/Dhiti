@@ -337,40 +337,40 @@ def test_user_isolation(monkeypatch):
 
 
 def test_prompt_injection_with_retrieved_memories():
-    prompt = chat_router._build_completion_prompt(
+    messages = chat_router._build_chat_messages(
         history=[],
         retrieved_context=[],
         current_message="What programming language do I enjoy?",
         known_user_facts=["User likes Python", "User is a CSE student"],
     )
+    memory_message = next(message for message in messages if "<user_memory>" in message["content"])
 
-    assert "User Memory:" in prompt
-    assert "- User likes Python" in prompt
-    assert "- User is a CSE student" in prompt
-    assert "Known User Facts:" not in prompt
+    assert "- User likes Python" in memory_message["content"]
+    assert "- User is a CSE student" in memory_message["content"]
+    assert "Known User Facts:" not in memory_message["content"]
 
 
 def test_prompt_injection_with_favorite_color_memory():
-    prompt = chat_router._build_completion_prompt(
+    messages = chat_router._build_chat_messages(
         history=[],
         retrieved_context=[],
         current_message="What is my favourite color?",
         known_user_facts=["User favourite color is blue"],
     )
+    memory_message = next(message for message in messages if "<user_memory>" in message["content"])
 
-    assert "User Memory:" in prompt
-    assert "- User favourite color is blue" in prompt
+    assert "- User favourite color is blue" in memory_message["content"]
 
 
 def test_no_memory_fallback_omits_memory_section():
-    prompt = chat_router._build_completion_prompt(
+    messages = chat_router._build_chat_messages(
         history=[],
         retrieved_context=[],
         current_message="Tell me about WiFi.",
         known_user_facts=[],
     )
 
-    assert "User Memory:" not in prompt
+    assert not any("<user_memory>" in message["content"] for message in messages)
 
 
 def test_chat_memory_loader_uses_current_user_message(monkeypatch):

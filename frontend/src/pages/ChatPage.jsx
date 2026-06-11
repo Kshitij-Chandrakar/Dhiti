@@ -176,6 +176,7 @@ function PromptComposer({
     }
 
     const maxHeight = 120
+    // Resize the composer as the user types, but keep it from taking over the page.
     textarea.style.height = '24px'
     textarea.style.height = `${Math.min(textarea.scrollHeight, maxHeight)}px`
   }, [composerValue])
@@ -269,6 +270,7 @@ export function ChatPage() {
   const [documents, setDocuments] = useState([])
   const [isDocumentsLoading, setIsDocumentsLoading] = useState(false)
   const [isUploadingDocument, setIsUploadingDocument] = useState(false)
+  // Each conversation keeps its own selected document list for Document Mode.
   const [selectedDocumentIdsByConversation, setSelectedDocumentIdsByConversation] = useState({})
   const [conversationTitle, setConversationTitle] = useState('Chat')
   const [conversationSubtitle, setConversationSubtitle] = useState('Select a conversation from the sidebar.')
@@ -282,20 +284,22 @@ export function ChatPage() {
   const forceAutoScrollRef = useRef(false)
   const [isDocumentPickerOpen, setIsDocumentPickerOpen] = useState(false)
 
-  const selectedDocumentIds = useMemo(
-    () => (activeConversationId ? selectedDocumentIdsByConversation[activeConversationId] || [] : []),
-    [activeConversationId, selectedDocumentIdsByConversation],
-  )
+  // Keep document selections scoped per conversation so switching chats feels consistent.
+  const selectedDocumentIds = useMemo(() => {
+    if (!activeConversationId) {
+      return []
+    }
+
+    return selectedDocumentIdsByConversation[activeConversationId] || []
+  }, [activeConversationId, selectedDocumentIdsByConversation])
   const selectedDocuments = useMemo(
     () => documents.filter((document) => selectedDocumentIds.includes(document.id)),
     [documents, selectedDocumentIds],
   )
-  const selectedDocumentSummary = useMemo(
-    () => getSelectedDocumentSummary(selectedDocuments),
-    [selectedDocuments],
-  )
+  const selectedDocumentSummary = useMemo(() => getSelectedDocumentSummary(selectedDocuments), [selectedDocuments])
   const selectedDocumentBadge = selectedDocuments[0]?.name || selectedDocumentSummary
-  const typingLabel = documentMode && selectedDocumentIds.length > 0 ? 'Searching selected documents...' : 'Dhiti is thinking...'
+  const isUsingDocumentSearch = documentMode && selectedDocumentIds.length > 0
+  const typingLabel = isUsingDocumentSearch ? 'Searching selected documents...' : 'Dhiti is thinking...'
   const helpButton = (
     <button
       type="button"
@@ -461,9 +465,13 @@ export function ChatPage() {
         return
       }
 
-      setSelectedDocumentsForConversation(activeConversationId, (current) =>
-        current.includes(documentId) ? current.filter((id) => id !== documentId) : [...current, documentId],
-      )
+      setSelectedDocumentsForConversation(activeConversationId, (current) => {
+        if (current.includes(documentId)) {
+          return current.filter((id) => id !== documentId)
+        }
+
+        return [...current, documentId]
+      })
     },
     [activeConversationId, setSelectedDocumentsForConversation],
   )
@@ -631,6 +639,7 @@ export function ChatPage() {
   }, [isSending, messages, scrollChatToBottom])
 
   const handleMessagesScroll = useCallback(() => {
+    // Stop auto-scrolling if the user moved up to read older messages.
     shouldAutoScrollRef.current = isNearBottom()
   }, [isNearBottom])
 
@@ -651,7 +660,7 @@ export function ChatPage() {
       return
     }
 
-     if (documentMode && selectedDocumentIds.length === 0) {
+    if (documentMode && selectedDocumentIds.length === 0) {
       setSubmitError('Select a document first, then ask your question in Document Mode.')
       return
     }
@@ -702,7 +711,11 @@ export function ChatPage() {
 
       const conversationRefreshStartedAt = performance.now()
       await loadConversation(conversationId, { showLoader: false })
-      logFrontendPerf('post_chat_load_conversation', performance.now() - conversationRefreshStartedAt, `path=/conversations/${conversationId}`)
+      logFrontendPerf(
+        'post_chat_load_conversation',
+        performance.now() - conversationRefreshStartedAt,
+        `path=/conversations/${conversationId}`,
+      )
 
       refreshConversationTimestamp(conversationId)
       const conversationsRefreshStartedAt = performance.now()
